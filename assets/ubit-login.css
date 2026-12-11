@@ -1,0 +1,774 @@
+:root {
+  --font-heading: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  --font-subheading: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  --font-body: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  --font-mono: 'Consolas', 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  min-height: 100vh;
+  width: 100%;
+  font-family: var(--font-body);
+  background: linear-gradient(135deg, #0f172a 0%, #0d1628 50%, #020617 100%);
+  color: #ffffff;
+  -webkit-font-smoothing: auto;
+  -moz-osx-font-smoothing: auto;
+  text-rendering: optimizeSpeed;
+  overflow-x: hidden;
+}
+
+.ubit-login-shell {
+  min-height: 100vh;
+  width: 100%;
+  display: flex;
+}
+
+/* Left Panel (Desktop Hero) */
+.ubit-login-hero {
+  display: none;
+  width: 50%;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 48px;
+  background-color: #0b192c;
+  border-right: 1px solid rgba(30, 41, 59, 0.85);
+  position: relative;
+  overflow: hidden;
+}
+
+@media (min-width: 1024px) {
+  .ubit-login-hero {
+    display: flex;
+  }
+}
+
+.ubit-glow {
+  position: absolute;
+  width: 384px;
+  height: 384px;
+  border-radius: 9999px;
+  filter: blur(64px);
+  pointer-events: none;
+}
+
+.ubit-glow-top {
+  top: 0;
+  left: -80px;
+  background: rgba(14, 165, 233, 0.12);
+}
+
+.ubit-glow-bottom {
+  bottom: 0;
+  right: 0;
+  background: rgba(99, 102, 241, 0.12);
+}
+
+.ubit-brand-row {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.ubit-logo-badge {
+  height: 44px;
+  width: 44px;
+  border-radius: 12px;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.2);
+  flex-shrink: 0;
+}
+
+.ubit-logo-badge img {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
+
+.ubit-brand-title {
+  font-family: var(--font-heading);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+  line-height: 1.2;
+}
+
+.ubit-brand-sub {
+  font-family: var(--font-subheading);
+  font-size: 13px;
+  font-weight: 600;
+  color: #38bdf8;
+  margin-top: 2px;
+}
+
+.ubit-hero-body {
+  position: relative;
+  z-index: 10;
+  max-width: 560px;
+  margin: auto 0;
+}
+
+.ubit-hero-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 9999px;
+  background: rgba(14, 165, 233, 0.1);
+  border: 1px solid rgba(14, 165, 233, 0.25);
+  color: #7dd3fc;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 24px;
+}
+
+.ubit-hero-heading {
+  font-family: var(--font-heading);
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  color: #ffffff;
+  margin-bottom: 20px;
+}
+
+.ubit-hero-accent {
+  color: #38bdf8;
+}
+
+.ubit-hero-desc {
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.65;
+  color: #cbd5e1;
+  text-wrap: pretty;
+  margin-bottom: 28px;
+}
+
+.ubit-feature-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 24px;
+}
+
+.ubit-feature-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: #e2e8f0;
+}
+
+.ubit-feature-item svg {
+  width: 18px;
+  height: 18px;
+  color: #38bdf8;
+  flex-shrink: 0;
+}
+
+.ubit-hero-footer {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid rgba(30, 41, 59, 0.85);
+  padding-top: 24px;
+  font-size: 12.5px;
+  color: #94a3b8;
+}
+
+.ubit-hero-footer a {
+  color: #94a3b8;
+  text-decoration: underline;
+  margin-left: 4px;
+  display: inline-block;
+  padding: 5px 4px;
+  transition: color 0.15s ease;
+}
+
+.ubit-hero-footer a:hover {
+  color: #cbd5e1;
+}
+
+/* Right Panel (Login Card) */
+.ubit-login-panel {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+@media (min-width: 1024px) {
+  .ubit-login-panel {
+    width: 50%;
+    padding: 40px 48px;
+  }
+}
+
+.ubit-login-card {
+  width: 100%;
+  max-width: 448px;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid #1e293b;
+  border-radius: 16px;
+  padding: 36px 40px;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.55);
+}
+
+.ubit-mobile-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+@media (min-width: 1024px) {
+  .ubit-mobile-brand {
+    display: none;
+  }
+}
+
+.ubit-card-title {
+  font-family: var(--font-heading);
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+  margin-bottom: 8px;
+}
+
+.ubit-card-subtitle {
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.5;
+  color: #94a3b8;
+  text-wrap: pretty;
+  margin-bottom: 24px;
+}
+
+.ubit-login-error {
+  display: none;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(244, 63, 94, 0.12);
+  border: 1px solid rgba(244, 63, 94, 0.35);
+  color: #fda4af;
+  font-size: 13.5px;
+  font-weight: 500;
+  margin-bottom: 18px;
+}
+
+.ubit-login-error.is-visible {
+  display: flex;
+}
+
+.ubit-error-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: #fb7185;
+  flex-shrink: 0;
+}
+
+.ubit-login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.ubit-field-label {
+  display: block;
+  font-family: var(--font-subheading);
+  font-size: 14.5px;
+  font-weight: 600;
+  color: #cbd5e1;
+  margin-bottom: 8px;
+}
+
+.ubit-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.ubit-input-icon {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  color: #64748b;
+}
+
+.ubit-input-icon svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+  flex-shrink: 0;
+}
+
+.ubit-input {
+  width: 100%;
+  height: 50px;
+  padding: 0 16px 0 46px;
+  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid #334155;
+  border-radius: 12px;
+  color: #ffffff;
+  font-family: var(--font-body);
+  font-size: 15px;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ubit-input--password {
+  padding-right: 48px;
+}
+
+.ubit-input:focus {
+  border-color: #0ea5e9;
+  box-shadow: 0 0 0 2px rgba(14, 165, 233, 0.35);
+}
+
+.ubit-eye-btn {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  padding: 0 4px;
+  color: #94a3b8;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.ubit-eye-btn:hover {
+  color: #38bdf8;
+}
+
+.ubit-eye-btn svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+  flex-shrink: 0;
+}
+
+.ubit-options-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ubit-remember-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 4px 6px 4px 0;
+  cursor: pointer;
+  font-size: 15px;
+  color: #cbd5e1;
+  user-select: none;
+}
+
+.ubit-remember-label input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: #0ea5e9;
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.ubit-reset-link {
+  background: transparent;
+  border: none;
+  color: #38bdf8;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  min-height: 32px;
+  padding: 4px 6px;
+  display: inline-flex;
+  align-items: center;
+  transition: color 0.15s ease;
+}
+
+.ubit-reset-link:hover {
+  color: #7dd3fc;
+  text-decoration: underline;
+}
+
+.ubit-login-submit-btn {
+  width: 100%;
+  height: 54px;
+  margin-top: 8px;
+  padding: 0 18px;
+  background: #0369a1;
+  color: #ffffff;
+  border: 1px solid #ffffff;
+  border-radius: 14px;
+  font-family: var(--font-heading);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.45);
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.ubit-login-submit-btn:hover:not(:disabled) {
+  background: #075985;
+}
+
+.ubit-login-submit-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.ubit-spinner {
+  width: 20px;
+  height: 20px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #ffffff;
+  border-radius: 9999px;
+  animation: ubitSpin 0.7s linear infinite;
+}
+
+@keyframes ubitSpin {
+  to { transform: rotate(360deg); }
+}
+
+.ubit-demo-section {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid #1e293b;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ubit-demo-btn {
+  width: 100%;
+  min-height: 48px;
+  height: auto;
+  padding: 10px 16px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  border: 1px solid #ffffff;
+  border-radius: 12px;
+  font-family: var(--font-subheading);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-wrap: balance;
+  letter-spacing: 0.01em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.ubit-demo-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.ubit-demo-note {
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #94a3b8;
+  text-wrap: pretty;
+  text-align: center;
+}
+
+@media (max-width: 480px) {
+  .ubit-login-panel {
+    padding: 16px;
+  }
+  .ubit-login-card {
+    padding: 24px 20px;
+    border-radius: 14px;
+  }
+  .ubit-card-title {
+    font-size: 22px;
+  }
+  .ubit-card-subtitle {
+    font-size: 14px;
+    margin-bottom: 18px;
+  }
+  .ubit-demo-btn {
+    font-size: 13.5px;
+    padding: 10px 12px;
+  }
+}
+
+/* Laptop 1366x768 single-screen fit without scrolling */
+@media (max-height: 820px) {
+  .ubit-login-hero {
+    padding: 36px 40px;
+  }
+  .ubit-hero-heading {
+    font-size: 34px;
+    margin-bottom: 14px;
+  }
+  .ubit-hero-desc {
+    font-size: 15px;
+    margin-bottom: 20px;
+  }
+  .ubit-feature-item {
+    font-size: 13.5px;
+  }
+  .ubit-login-card {
+    padding: 28px 32px;
+  }
+  .ubit-card-title {
+    font-size: 22px;
+    margin-bottom: 4px;
+  }
+  .ubit-card-subtitle {
+    font-size: 14px;
+    margin-bottom: 18px;
+  }
+  .ubit-login-form {
+    gap: 14px;
+  }
+  .ubit-input {
+    height: 44px;
+    font-size: 14px;
+  }
+  .ubit-login-submit-btn {
+    height: 46px;
+    font-size: 16px;
+    margin-top: 6px;
+  }
+  .ubit-demo-section {
+    margin-top: 18px;
+    padding-top: 14px;
+  }
+  .ubit-demo-btn {
+    min-height: 42px;
+    height: auto;
+    font-size: 13.5px;
+  }
+  .ubit-demo-note {
+    font-size: 12px;
+  }
+}
+
+/* Reset Password Modal */
+.ubit-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.8);
+  backdrop-filter: blur(6px);
+}
+
+.ubit-modal-backdrop.is-open {
+  display: flex;
+}
+
+.ubit-modal-card {
+  position: relative;
+  width: 100%;
+  max-width: 448px;
+  background: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 16px;
+  padding: 24px;
+  color: #ffffff;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+}
+
+.ubit-modal-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  padding: 4px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #94a3b8;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ubit-modal-close:hover {
+  color: #ffffff;
+  background: #1e293b;
+}
+
+.ubit-modal-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.ubit-modal-icon {
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(14, 165, 233, 0.12);
+  border: 1px solid rgba(14, 165, 233, 0.25);
+  color: #38bdf8;
+  display: inline-flex;
+}
+
+.ubit-modal-title {
+  font-family: var(--font-heading);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.ubit-modal-sub {
+  font-size: 12px;
+  color: #94a3b8;
+  margin-top: 2px;
+}
+
+.ubit-modal-alert {
+  display: none;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 12.5px;
+}
+
+.ubit-modal-alert.is-error {
+  display: block;
+  background: rgba(244, 63, 94, 0.15);
+  border: 1px solid rgba(244, 63, 94, 0.35);
+  color: #fda4af;
+}
+
+.ubit-modal-alert.is-success {
+  display: block;
+  background: rgba(16, 185, 129, 0.15);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: #6ee7b7;
+}
+
+.ubit-modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ubit-modal-input {
+  width: 100%;
+  height: 40px;
+  padding: 8px 12px;
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  color: #ffffff;
+  font-size: 14px;
+  outline: none;
+}
+
+.ubit-modal-input:focus {
+  border-color: #0ea5e9;
+  box-shadow: 0 0 0 2px rgba(14, 165, 233, 0.35);
+}
+
+.ubit-mac-box {
+  padding: 10px 12px;
+  background: rgba(30, 41, 59, 0.65);
+  border: 1px solid #334155;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+
+.ubit-mac-val {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: #38bdf8;
+}
+
+.ubit-modal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 6px;
+}
+
+.ubit-btn-cancel {
+  padding: 8px 16px;
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ubit-btn-cancel:hover {
+  color: #ffffff;
+}
+
+.ubit-btn-primary-sm {
+  padding: 9px 18px;
+  border: none;
+  border-radius: 8px;
+  background: #0369a1;
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+.ubit-btn-primary-sm:hover:not(:disabled) {
+  background: #075985;
+}
+
+.ubit-btn-primary-sm:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

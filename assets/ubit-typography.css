@@ -1,0 +1,1171 @@
+/* ==========================================================================
+   UBIT Pro ERP - Enterprise Typography & Single-Line Table Architecture
+   Combination 3: German Industrial ERP & High-Density Accounting Suite
+   - Headings: Barlow Semi Condensed (ExtraBold 800 / Bold 700)
+   - Subheadings: Barlow (SemiBold 600)
+   - Body & Tables: Barlow (Medium 500)
+   - Financial Figures / Tabular Data: Roboto Mono (500/600/700)
+   All current font sizes increased by +1px.
+   Selected menu item is bold, but stays at exact pre-increment size.
+   ========================================================================== */
+
+@import url('./fonts/fonts.css');
+
+:root {
+  /* ========================================================================
+     1. MODULAR FONT FAMILIES (Adjust individually for future font changes)
+     ======================================================================== */
+  --font-family-heading: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  --font-family-subheading: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  --font-family-body: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  --font-family-table: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  --font-family-mono: 'Consolas', 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, "Liberation Mono", "Courier New", monospace;
+
+  /* Convenient Aliases */
+  --font-heading: var(--font-family-heading);
+  --font-subheading: var(--font-family-subheading);
+  --font-body: var(--font-family-body);
+  --font-text: var(--font-family-body);
+  --font-table: var(--font-family-table);
+  --font-mono: var(--font-family-mono);
+
+  /* ========================================================================
+     2. MODULAR FONT SIZES (All current sizes increased by +1px)
+     Adjust individually for future size changes
+     ======================================================================== */
+  /* Headings (+1) */
+  --font-size-heading-2xl: 27px; /* was 26px (+1) - Main Page Hero Titles */
+  --font-size-heading-xl: 23px;  /* was 22px (+1) - Primary View Headers */
+  --font-size-heading-lg: 20px;  /* was 19px (+1) - Section Headers, Topbar Title */
+  --font-size-heading-md: 18px;  /* was 17px (+1) - Card Headers & Modal Titles */
+
+  /* Subheadings (+1) */
+  --font-size-subheading-lg: 16px;   /* was 15px (+1) - Sub-section Headings */
+  --font-size-subheading-md: 14.5px; /* was 13.5px (+1) - Card Subtitles, Step Labels */
+  --font-size-subheading-sm: 13px;   /* was 12px (+1) - Badges, Overlines, KPI Tags */
+
+  /* Body Text (+1) */
+  --font-size-body-lg: 15px;     /* was 14px (+1) - Emphasized Paragraphs */
+  --font-size-body: 14px;        /* was 13px (+1) - Standard Body, Inputs, Buttons */
+  --font-size-body-sm: 13px;     /* was 12px (+1) - Compact Descriptions & Hints */
+  --font-size-body-xs: 12px;     /* was 11px (+1) - Micro Legends, Breadcrumbs */
+
+  /* Tables & Statements (Unified 12px Table System) */
+  --font-size-table-header: 12px;  /* Unified Table Column Headers (TH) */
+  --font-size-table-cell: 12px;    /* Unified Table Row Cells (TD) */
+  --font-size-table-mono: 12px;    /* Unified Financial Figures & Amounts */
+
+  /* Navigation Sidebar Menu Tokens — uniform size across selected and unselected; bold + pure white marks active */
+  --font-size-menu-item: 14px;
+  --font-size-menu-item-selected: 14px;
+  --font-size-submenu-item: 13px;
+  --font-size-submenu-item-selected: 13px;
+
+  /* ========================================================================
+     3. MODULAR FONT WEIGHTS (Adjust individually for future weight changes)
+     ======================================================================== */
+  --font-weight-heading: 700;         /* Crisp Bold without faux-bold blur */
+  --font-weight-heading-semibold: 700;/* Bold variant */
+  --font-weight-subheading: 600;      /* SemiBold */
+  --font-weight-body: 400;            /* Crisp Regular body */
+  --font-weight-body-bold: 700;       /* Bold body emphasis */
+  --font-weight-table-header: 500;    /* Medium for TH */
+  --font-weight-table-cell: 400;      /* Regular non-bold for TD */
+  --font-weight-mono: 500;            /* Tabular Numbers */
+  --font-weight-mono-bold: 700;       /* Emphasized totals */
+
+  /* ========================================================================
+     4. LETTER SPACING (TRACKING)
+     ======================================================================== */
+  --letter-spacing-heading: 0.015em;
+  --letter-spacing-subheading: 0.005em;
+  --letter-spacing-body: 0em;
+  --letter-spacing-table: 0.01em;
+  --letter-spacing-mono: -0.01em;
+}
+
+/* Base Body Application */
+html {
+  font-family: var(--font-body);
+  font-size: 16px; /* Preserve standard root rem baseline */
+}
+
+html, body, *, .antialiased, .subpixel-antialiased {
+  -webkit-font-smoothing: auto !important;
+  -moz-osx-font-smoothing: auto !important;
+  text-rendering: optimizeSpeed !important;
+}
+
+/* Clamp heavy faux/black weights to crisp 700 bold across UI & invoices */
+.font-extrabold, .font-black, [class*="font-extrabold"], [class*="font-black"] {
+  font-weight: 700 !important;
+}
+
+body {
+  font-family: var(--font-body) !important;
+  font-size: var(--font-size-body) !important;
+  font-weight: var(--font-weight-body) !important;
+  letter-spacing: var(--letter-spacing-body);
+  text-rendering: optimizeSpeed;
+  -webkit-font-smoothing: auto;
+  -moz-osx-font-smoothing: auto;
+}
+
+/* ==========================================================================
+   HEADINGS (Barlow Semi Condensed)
+   ========================================================================== */
+h1, .text-2xl.font-bold, .text-2xl.font-extrabold,
+.font-heading, [data-typography="heading"],
+.page-title, .view-title {
+  font-family: var(--font-heading) !important;
+  font-weight: var(--font-weight-heading) !important;
+  letter-spacing: var(--letter-spacing-heading) !important;
+}
+
+h2, .text-xl.font-bold, .text-xl.font-extrabold {
+  font-family: var(--font-heading) !important;
+  font-weight: var(--font-weight-heading) !important;
+  letter-spacing: var(--letter-spacing-heading) !important;
+}
+
+/* High-specificity Heading Selectors across all views and main containers */
+main h1,
+main h2,
+main h1[class*="text-"],
+main h2[class*="text-"],
+main .text-lg.font-extrabold,
+main .text-xl.font-extrabold,
+main .text-lg.font-black,
+main .text-xl.font-bold,
+main .erp-page-title,
+main .erp-stagnant-title h1,
+main .erp-stagnant-title h2,
+main .ubit-page-title,
+main div[class*="bg-white"] > h1,
+main div[class*="bg-white"] > h2,
+.ubit-page-header-box h1,
+.ubit-page-header-box h2,
+.ubit-accounting-container h1,
+.ubit-accounting-container h2,
+.ubit-detail-right-pane h3,
+main div.h-14 h2,
+main div.h-12 h2 {
+  font-family: var(--font-heading) !important;
+  letter-spacing: var(--letter-spacing-heading) !important;
+}
+
+/* Topbar Brand Title */
+header h1, header .brand-title, header .text-lg.font-bold,
+#ubit-brand-title {
+  font-family: var(--font-heading) !important;
+  font-weight: var(--font-weight-heading) !important;
+  letter-spacing: var(--letter-spacing-heading) !important;
+}
+
+/* ==========================================================================
+   SUB-HEADINGS (Barlow SemiBold)
+   ========================================================================== */
+h3, h4, h5, h6,
+.font-subheading, [data-typography="subheading"],
+.card-title, .section-title,
+.text-lg.font-semibold, .text-base.font-semibold, .text-sm.font-semibold,
+span.uppercase.tracking-wider, span.uppercase.tracking-wide,
+div.uppercase.tracking-wider, div.uppercase.tracking-wide,
+p.uppercase.tracking-wider, p.uppercase.tracking-wide {
+  font-family: var(--font-subheading) !important;
+  font-weight: var(--font-weight-subheading) !important;
+  letter-spacing: var(--letter-spacing-subheading) !important;
+}
+
+/* ==========================================================================
+   BODY TEXT, FORM CONTROLS & BUTTONS (Barlow Medium)
+   ========================================================================== */
+p, label, input, select, textarea, button, a,
+.font-sans {
+  font-family: var(--font-body);
+}
+
+button:where(:not(:is(.printable-invoice-wrapper, .ubit-invoice-outer-box, .ubit-doc-outer-box, #ubit-thermal-preview-root) button)) {
+  font-family: var(--font-body) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+}
+button:where(:not(:is(.printable-invoice-wrapper, .ubit-invoice-outer-box, .ubit-doc-outer-box, #ubit-thermal-preview-root) button)) span {
+  font-family: var(--font-body) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+}
+input:where(:not(:is(.printable-invoice-wrapper, .ubit-invoice-outer-box, .ubit-doc-outer-box, #ubit-thermal-preview-root) input)),
+select:where(:not(:is(.printable-invoice-wrapper, .ubit-invoice-outer-box, .ubit-doc-outer-box, #ubit-thermal-preview-root) select)),
+textarea:where(:not(:is(.printable-invoice-wrapper, .ubit-invoice-outer-box, .ubit-doc-outer-box, #ubit-thermal-preview-root) textarea)) {
+  font-family: var(--font-body) !important;
+  font-size: var(--font-size-body) !important;
+}
+
+/* ==========================================================================
+   FINANCIAL NUMBERS, AMOUNTS & TABULAR DATA (Unified Sans + Tabular Nums)
+   ========================================================================== */
+code, pre, kbd, samp {
+  font-family: var(--font-mono) !important;
+  font-variant-numeric: tabular-nums lining-nums !important;
+  letter-spacing: var(--letter-spacing-mono);
+}
+.font-mono:where(:not(:is(.printable-invoice-wrapper, .ubit-invoice-outer-box, .ubit-doc-outer-box, #ubit-thermal-preview-root) .font-mono)),
+[class*="font-mono"]:where(:not(:is(.printable-invoice-wrapper, .ubit-invoice-outer-box, .ubit-doc-outer-box, #ubit-thermal-preview-root) [class*="font-mono"])),
+.tabular-nums, .currency, .amount,
+.dr, .cr, .inflow, .outflow {
+  font-family: var(--font-body) !important;
+  font-variant-numeric: tabular-nums lining-nums !important;
+}
+
+/* ==========================================================================
+   GLOBAL TAILWIND & UI TEXT UTILITY SCALING (+1px across all elements)
+   "all the text is small just keep all the font and size just increa all the current size to +1"
+   ========================================================================== */
+.text-xs:where(:not(:is(.printable-invoice-wrapper, .ubit-invoice-outer-box, .ubit-doc-outer-box, #ubit-thermal-preview-root) .text-xs)) { font-size: 13px !important; }
+.text-sm:where(:not(:is(.printable-invoice-wrapper, .ubit-invoice-outer-box, .ubit-doc-outer-box, #ubit-thermal-preview-root) .text-sm)) { font-size: 15px !important; }
+.text-base:where(:not(:is(.printable-invoice-wrapper, .ubit-invoice-outer-box, .ubit-doc-outer-box, #ubit-thermal-preview-root) .text-base)) { font-size: 17px !important; }
+.text-lg:where(:not(:is(.printable-invoice-wrapper, .ubit-invoice-outer-box, .ubit-doc-outer-box, #ubit-thermal-preview-root) .text-lg)) { font-size: 19px !important; }
+.text-xl:where(:not(:is(.printable-invoice-wrapper, .ubit-invoice-outer-box, .ubit-doc-outer-box, #ubit-thermal-preview-root) .text-xl)) { font-size: 21px !important; }
+.text-2xl:where(:not(:is(.printable-invoice-wrapper, .ubit-invoice-outer-box, .ubit-doc-outer-box, #ubit-thermal-preview-root) .text-2xl)) { font-size: 25px !important; }
+.text-3xl:where(:not(:is(.printable-invoice-wrapper, .ubit-invoice-outer-box, .ubit-doc-outer-box, #ubit-thermal-preview-root) .text-3xl)) { font-size: 31px !important; }
+.text-4xl:where(:not(:is(.printable-invoice-wrapper, .ubit-invoice-outer-box, .ubit-doc-outer-box, #ubit-thermal-preview-root) .text-4xl)) { font-size: 37px !important; }
+
+.text-\[10px\]:where(:not(:is(.printable-invoice-wrapper, .ubit-invoice-outer-box, .ubit-doc-outer-box, #ubit-thermal-preview-root) .text-\[10px\])) { font-size: 11px !important; }
+.text-\[11px\]:where(:not(:is(.printable-invoice-wrapper, .ubit-invoice-outer-box, .ubit-doc-outer-box, #ubit-thermal-preview-root) .text-\[11px\])) { font-size: 12px !important; }
+.text-\[12px\]:where(:not(:is(.printable-invoice-wrapper, .ubit-invoice-outer-box, .ubit-doc-outer-box, #ubit-thermal-preview-root) .text-\[12px\])) { font-size: 13px !important; }
+.text-\[13px\]:where(:not(:is(.printable-invoice-wrapper, .ubit-invoice-outer-box, .ubit-doc-outer-box, #ubit-thermal-preview-root) .text-\[13px\])) { font-size: 14px !important; }
+.text-\[14px\]:where(:not(:is(.printable-invoice-wrapper, .ubit-invoice-outer-box, .ubit-doc-outer-box, #ubit-thermal-preview-root) .text-\[14px\])) { font-size: 15px !important; }
+.text-\[15px\]:where(:not(:is(.printable-invoice-wrapper, .ubit-invoice-outer-box, .ubit-doc-outer-box, #ubit-thermal-preview-root) .text-\[15px\])) { font-size: 16px !important; }
+.text-\[16px\]:where(:not(:is(.printable-invoice-wrapper, .ubit-invoice-outer-box, .ubit-doc-outer-box, #ubit-thermal-preview-root) .text-\[16px\])) { font-size: 17px !important; }
+.text-\[18px\]:where(:not(:is(.printable-invoice-wrapper, .ubit-invoice-outer-box, .ubit-doc-outer-box, #ubit-thermal-preview-root) .text-\[18px\])) { font-size: 19px !important; }
+
+/* Topbar elements (+1px) */
+header .brand-title, #ubit-brand-title {
+  font-size: 13px !important;
+}
+header button:not(.ubit-header-action-btn):not(.ubit-add-btn),
+header button span {
+  font-size: 13px !important;
+}
+header button.ubit-header-action-btn,
+header button.ubit-add-btn,
+.ubit-header-action-btn,
+.ubit-header-action-btn span {
+  font-size: 13px !important;
+  font-weight: 600 !important;
+}
+input[placeholder*="Search"],
+input[type="text"].ubit-search-input {
+  font-size: 14px !important;
+}
+
+/* Accessible >=4.5:1 placeholder contrast on light app inputs & modals */
+main input::placeholder,
+main textarea::placeholder,
+header input::placeholder,
+.ubit-popup-card input::placeholder,
+.ubit-popup-card textarea::placeholder {
+  color: #556274 !important;
+  opacity: 1 !important;
+}
+
+/* ==========================================================================
+   SIDEBAR NAVIGATION MENU ARCHITECTURE
+   - Unselected main menu items: 15px (was 14px, +1)
+   - Selected menu item: BOLD (font-weight: 700/800) but STAYS SAME SIZE (14px, do not increase)
+   - Unselected submenu items: 14px (was 13px, +1)
+   - Selected submenu item: BOLD (font-weight: 700/800) but STAYS SAME SIZE (13px, do not increase)
+   ========================================================================== */
+
+/* 1. Unselected Main Navigation Items (Party, Items, Sale, Purchase, etc.) */
+aside.w-64 .dark-scroll > div > div.cursor-pointer,
+aside.w-64 .dark-scroll > div.cursor-pointer,
+aside.w-64 div[class*="cursor-pointer"]:not([class*="border-l-4"]):not([class*="bg-slate-800/40"]):not([class*="bg-slate-800/60"]):not([class*="bg-white/10"]):not([class*="pl-9"]) {
+  font-size: var(--font-size-menu-item) !important; /* 15px (+1) */
+}
+
+aside.w-64 .dark-scroll > div > div.cursor-pointer span,
+aside.w-64 .dark-scroll > div.cursor-pointer span,
+aside.w-64 div[class*="cursor-pointer"]:not([class*="border-l-4"]):not([class*="bg-slate-800/40"]):not([class*="bg-slate-800/60"]):not([class*="bg-white/10"]):not([class*="pl-9"]) span {
+  font-size: var(--font-size-menu-item) !important; /* 15px (+1) */
+  font-weight: 500 !important;
+}
+
+/* 2. Unselected Sub-menu Items (under Party, Items, Sale, etc. with pl-9) */
+aside.w-64 div[class*="pl-9"]:not([class*="bg-white/10"]):not([class*="font-bold"]),
+aside.w-64 div[class*="pl-9"]:not([class*="bg-white/10"]):not([class*="font-bold"]) span {
+  font-size: var(--font-size-submenu-item) !important; /* 14px (+1) */
+  font-weight: 500 !important;
+}
+
+/* 3. SELECTED MENU ITEM (Active navigation item, e.g. Home or active menu tab)
+   "and select menu should be bold but stay the same size dont increace the font size" */
+aside.w-64 div[class*="border-l-4"],
+aside.w-64 div[class*="bg-slate-800/40"],
+aside.w-64 div[class*="bg-slate-800/60"],
+aside.w-64 div.font-bold:not([class*="pl-9"]) {
+  font-size: var(--font-size-menu-item-selected) !important; /* 14px - STAYS EXACT SAME PRE-INCREMENT SIZE */
+  font-weight: 700 !important; /* BOLD */
+}
+
+aside.w-64 div[class*="border-l-4"] span,
+aside.w-64 div[class*="bg-slate-800/40"] span,
+aside.w-64 div[class*="bg-slate-800/60"] span,
+aside.w-64 div.font-bold:not([class*="pl-9"]) span {
+  font-size: var(--font-size-menu-item-selected) !important; /* 14px - STAYS EXACT SAME PRE-INCREMENT SIZE */
+  font-weight: 700 !important; /* BOLD */
+}
+
+/* 4. SELECTED SUB-MENU ITEM (Active sub-item with pl-9 and bg-white/10)
+   "and select menu should be bold but stay the same size dont increace the font size" */
+aside.w-64 div[class*="pl-9"][class*="bg-white/10"],
+aside.w-64 div[class*="pl-9"][class*="font-bold"],
+aside.w-64 div[class*="pl-9"][class*="bg-white/10"] span,
+aside.w-64 div[class*="pl-9"][class*="font-bold"] span {
+  font-size: var(--font-size-submenu-item-selected) !important; /* 13px - STAYS EXACT SAME PRE-INCREMENT SIZE */
+  font-weight: 700 !important; /* BOLD */
+}
+
+/* 5. Sidebar License & Footer section (+1px) */
+aside.w-64 span.uppercase.tracking-wider {
+  font-size: 12px !important; /* was 11px (+1) */
+}
+aside.w-64 span.font-mono {
+  font-size: 12px !important; /* was 11px (+1) */
+}
+aside.w-64 .ubit-logout-btn,
+aside.w-64 .ubit-logout-btn span {
+  font-size: 12px !important; /* was 11px/10px (+1) */
+}
+
+/* ==========================================================================
+   STRICT SINGLE-LINE FIT ARCHITECTURE FOR ALL TABLES & STATEMENTS
+   "table content should fit each transaction and details in single line
+    it should not extend to 2nd line for table heading and table content"
+   ========================================================================== */
+
+/* 1. Global Table Headers (TH) - Strictly Single Line (App UI + Modals; Printable Invoices/Receipts manage their own paper scaling) */
+html body :is(table th, .table th, .ubit-table th, .metrics-table th, .txns th):not(.printable-invoice-wrapper, .printable-invoice-wrapper *, .ubit-invoice-outer-box, .ubit-invoice-outer-box *, .ubit-doc-outer-box, .ubit-doc-outer-box *, #ubit-thermal-preview-root, #ubit-thermal-preview-root *, .bill-page, .bill-page *, .printable-bill-page, .printable-bill-page *, .ubit-doc-container, .ubit-doc-container *),
+html body :is([role="table"] [role="columnheader"]):not(.printable-invoice-wrapper, .printable-invoice-wrapper *, .ubit-invoice-outer-box, .ubit-invoice-outer-box *, .ubit-doc-outer-box, .ubit-doc-outer-box *, #ubit-thermal-preview-root, #ubit-thermal-preview-root *, .bill-page, .bill-page *, .printable-bill-page, .printable-bill-page *, .ubit-doc-container, .ubit-doc-container *),
+html body .ubit-popup-card .ubit-popup-body table:not(.printable-invoice-wrapper, .printable-invoice-wrapper *, .ubit-invoice-outer-box, .ubit-invoice-outer-box *, .ubit-doc-outer-box, .ubit-doc-outer-box *, #ubit-thermal-preview-root, #ubit-thermal-preview-root *, .bill-page, .bill-page *, .printable-bill-page, .printable-bill-page *, .ubit-doc-container, .ubit-doc-container *) thead th {
+  font-family: var(--font-table) !important;
+  font-size: var(--font-size-table-header) !important;
+  font-weight: var(--font-weight-table-header) !important;
+  letter-spacing: 0.005em !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  vertical-align: middle !important;
+  line-height: 18px !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 6px 10px !important;
+}
+
+html body :is(table th *, .table th *, .ubit-table th *, .metrics-table th *, .txns th *, .ubit-popup-card .ubit-popup-body table thead th *):not(svg):not(svg *):not(.printable-invoice-wrapper, .printable-invoice-wrapper *, .ubit-invoice-outer-box, .ubit-invoice-outer-box *, .ubit-doc-outer-box, .ubit-doc-outer-box *, #ubit-thermal-preview-root, #ubit-thermal-preview-root *, .bill-page, .bill-page *, .printable-bill-page, .printable-bill-page *, .ubit-doc-container, .ubit-doc-container *) {
+  font-family: var(--font-table) !important;
+  font-size: var(--font-size-table-header) !important;
+  font-weight: var(--font-weight-table-header) !important;
+  line-height: 18px !important;
+  white-space: nowrap !important;
+}
+
+/* 2. Global Table Cells (TD & TFOOT) - Strictly Uniform 12px Regular (App UI + Modals) */
+html body :is(table td, .table td, .ubit-table td, .metrics-table td, .txns td, table tfoot td):not(.printable-invoice-wrapper, .printable-invoice-wrapper *, .ubit-invoice-outer-box, .ubit-invoice-outer-box *, .ubit-doc-outer-box, .ubit-doc-outer-box *, #ubit-thermal-preview-root, #ubit-thermal-preview-root *, .bill-page, .bill-page *, .printable-bill-page, .printable-bill-page *, .ubit-doc-container, .ubit-doc-container *),
+html body :is([role="table"] [role="cell"]):not(.printable-invoice-wrapper, .printable-invoice-wrapper *, .ubit-invoice-outer-box, .ubit-invoice-outer-box *, .ubit-doc-outer-box, .ubit-doc-outer-box *, #ubit-thermal-preview-root, #ubit-thermal-preview-root *, .bill-page, .bill-page *, .printable-bill-page, .printable-bill-page *, .ubit-doc-container, .ubit-doc-container *),
+html body .ubit-popup-card .ubit-popup-body table:not(.printable-invoice-wrapper, .printable-invoice-wrapper *, .ubit-invoice-outer-box, .ubit-invoice-outer-box *, .ubit-doc-outer-box, .ubit-doc-outer-box *, #ubit-thermal-preview-root, #ubit-thermal-preview-root *, .bill-page, .bill-page *, .printable-bill-page, .printable-bill-page *, .ubit-doc-container, .ubit-doc-container *) tbody td {
+  font-family: var(--font-table) !important;
+  font-size: var(--font-size-table-cell) !important;
+  font-weight: var(--font-weight-table-cell) !important;
+  font-variant-numeric: tabular-nums lining-nums !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  vertical-align: middle !important;
+  line-height: 16px !important;
+  padding: 6px 10px !important;
+}
+
+html body :is(table tbody tr:not(:has(> td[colspan])), .table tbody tr:not(:has(> td[colspan])), .ubit-popup-card .ubit-popup-body table tbody tr:not(:has(> td[colspan]))):not(.printable-invoice-wrapper, .printable-invoice-wrapper *, .ubit-invoice-outer-box, .ubit-invoice-outer-box *, .ubit-doc-outer-box, .ubit-doc-outer-box *, #ubit-thermal-preview-root, #ubit-thermal-preview-root *, .bill-page, .bill-page *, .printable-bill-page, .printable-bill-page *, .ubit-doc-container, .ubit-doc-container *) {
+  height: 44px !important;
+  min-height: 44px !important;
+}
+
+html body :is(table tbody tr:has(> td[colspan])):not(.printable-invoice-wrapper, .printable-invoice-wrapper *, .ubit-invoice-outer-box, .ubit-invoice-outer-box *, .ubit-doc-outer-box, .ubit-doc-outer-box *, #ubit-thermal-preview-root, #ubit-thermal-preview-root *, .bill-page, .bill-page *, .printable-bill-page, .printable-bill-page *, .ubit-doc-container, .ubit-doc-container *) {
+  height: auto !important;
+  min-height: 44px !important;
+}
+
+html body table td[colspan]:not(.printable-invoice-wrapper, .printable-invoice-wrapper *, .ubit-invoice-outer-box, .ubit-invoice-outer-box *, .ubit-doc-outer-box, .ubit-doc-outer-box *, #ubit-thermal-preview-root, #ubit-thermal-preview-root *, .bill-page, .bill-page *, .printable-bill-page, .printable-bill-page *, .ubit-doc-container, .ubit-doc-container *) {
+  white-space: normal !important;
+}
+
+/* 3. Deep Protection: Any nested span, div, p, badge, strong inside table cells (App UI only) */
+html body :is(table td *:not(svg):not(svg *), .table td *:not(svg):not(svg *), .ubit-table td *:not(svg):not(svg *), table tfoot td *:not(svg):not(svg *)):not(.printable-invoice-wrapper, .printable-invoice-wrapper *, .ubit-invoice-outer-box, .ubit-invoice-outer-box *, .ubit-doc-outer-box, .ubit-doc-outer-box *, #ubit-thermal-preview-root, #ubit-thermal-preview-root *, .bill-page, .bill-page *, .printable-bill-page, .printable-bill-page *, .ubit-doc-container, .ubit-doc-container *),
+html body :is(table td *[class]:not(svg):not(svg *), .table td *[class]:not(svg):not(svg *), .ubit-table td *[class]:not(svg):not(svg *)):not(.printable-invoice-wrapper, .printable-invoice-wrapper *, .ubit-invoice-outer-box, .ubit-invoice-outer-box *, .ubit-doc-outer-box, .ubit-doc-outer-box *, #ubit-thermal-preview-root, #ubit-thermal-preview-root *, .bill-page, .bill-page *, .printable-bill-page, .printable-bill-page *, .ubit-doc-container, .ubit-doc-container *) {
+  font-family: var(--font-table) !important;
+  font-size: var(--font-size-table-cell) !important;
+  font-weight: var(--font-weight-table-cell) !important;
+  font-variant-numeric: tabular-nums lining-nums !important;
+  white-space: nowrap !important;
+}
+
+html body table td[colspan] *:not(svg):not(svg *):not(.printable-invoice-wrapper, .printable-invoice-wrapper *, .ubit-invoice-outer-box, .ubit-invoice-outer-box *, .ubit-doc-outer-box, .ubit-doc-outer-box *, #ubit-thermal-preview-root, #ubit-thermal-preview-root *, .bill-page, .bill-page *, .printable-bill-page, .printable-bill-page *, .ubit-doc-container, .ubit-doc-container *) {
+  white-space: normal !important;
+}
+
+/* 4. Action Buttons & Flex Groups Inside TD (User Management + Action Icons) */
+html body :is(table td:not([colspan]) .flex, table td:not([colspan]) div.flex, table td:not([colspan]) div[class*="flex"]):not(.printable-invoice-wrapper, .printable-invoice-wrapper *, .ubit-invoice-outer-box, .ubit-invoice-outer-box *, .ubit-doc-outer-box, .ubit-doc-outer-box *, #ubit-thermal-preview-root, #ubit-thermal-preview-root *, .bill-page, .bill-page *, .printable-bill-page, .printable-bill-page *, .ubit-doc-container, .ubit-doc-container *) {
+  display: inline-flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  white-space: nowrap !important;
+  gap: 4px !important;
+}
+
+html body table td.flex:not(.printable-invoice-wrapper, .printable-invoice-wrapper *, .ubit-invoice-outer-box, .ubit-invoice-outer-box *, .ubit-doc-outer-box, .ubit-doc-outer-box *, #ubit-thermal-preview-root, #ubit-thermal-preview-root *, .bill-page, .bill-page *, .printable-bill-page, .printable-bill-page *, .ubit-doc-container, .ubit-doc-container *) {
+  justify-content: flex-start !important;
+  text-align: left !important;
+  height: 44px !important;
+  min-height: 44px !important;
+  padding: 6px 10px !important;
+}
+
+html body table td.flex .w-8.h-8:not(.printable-invoice-wrapper, .printable-invoice-wrapper *, .ubit-invoice-outer-box, .ubit-invoice-outer-box *, .ubit-doc-outer-box, .ubit-doc-outer-box *, #ubit-thermal-preview-root, #ubit-thermal-preview-root *, .bill-page, .bill-page *, .printable-bill-page, .printable-bill-page *, .ubit-doc-container, .ubit-doc-container *) {
+  width: 26px !important;
+  height: 26px !important;
+  min-width: 26px !important;
+}
+
+html body table td.flex *:not(svg):not(svg *):not(.printable-invoice-wrapper, .printable-invoice-wrapper *, .ubit-invoice-outer-box, .ubit-invoice-outer-box *, .ubit-doc-outer-box, .ubit-doc-outer-box *, #ubit-thermal-preview-root, #ubit-thermal-preview-root *, .bill-page, .bill-page *, .printable-bill-page, .printable-bill-page *, .ubit-doc-container, .ubit-doc-container *) {
+  line-height: 15px !important;
+}
+
+html body :is(table td button, table td a.btn, table td .btn, table td button span, table td a.btn span):not(.printable-invoice-wrapper, .printable-invoice-wrapper *, .ubit-invoice-outer-box, .ubit-invoice-outer-box *, .ubit-doc-outer-box, .ubit-doc-outer-box *, #ubit-thermal-preview-root, #ubit-thermal-preview-root *, .bill-page, .bill-page *, .printable-bill-page, .printable-bill-page *, .ubit-doc-container, .ubit-doc-container *) {
+  font-family: var(--font-table) !important;
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  white-space: nowrap !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  line-height: 16px !important;
+  padding-top: 2px !important;
+  padding-bottom: 2px !important;
+}
+
+/* 5. Numeric / Financial TD cells (Same 12px Segoe UI regular, tabular numerals) */
+html body :is(table td.text-right, table td[class*="text-right"], table td.font-mono, table td[class*="font-mono"], table td.dr, table td.cr, table td.inflow, table td.outflow):not(.printable-invoice-wrapper, .printable-invoice-wrapper *, .ubit-invoice-outer-box, .ubit-invoice-outer-box *, .ubit-doc-outer-box, .ubit-doc-outer-box *, #ubit-thermal-preview-root, #ubit-thermal-preview-root *, .bill-page, .bill-page *, .printable-bill-page, .printable-bill-page *, .ubit-doc-container, .ubit-doc-container *) {
+  font-family: var(--font-table) !important;
+  font-size: var(--font-size-table-mono) !important;
+  font-weight: var(--font-weight-table-cell) !important;
+  font-variant-numeric: tabular-nums lining-nums !important;
+  white-space: nowrap !important;
+}
+
+/* 6. Clean Separation When Right-Aligned Numeric Column Precedes Left-Aligned Column */
+html body :is(table th.text-right, table th[class*="text-right"]) + th:not(.text-right):not([class*="text-right"]):not(.text-center):not([class*="text-center"]):not(.printable-invoice-wrapper, .printable-invoice-wrapper *, .ubit-invoice-outer-box, .ubit-invoice-outer-box *, .ubit-doc-outer-box, .ubit-doc-outer-box *, #ubit-thermal-preview-root, #ubit-thermal-preview-root *, .bill-page, .bill-page *, .printable-bill-page, .printable-bill-page *, .ubit-doc-container, .ubit-doc-container *),
+html body :is(table td.text-right, table td[class*="text-right"]) + td:not(.text-right):not([class*="text-right"]):not(.text-center):not([class*="text-center"]):not(.printable-invoice-wrapper, .printable-invoice-wrapper *, .ubit-invoice-outer-box, .ubit-invoice-outer-box *, .ubit-doc-outer-box, .ubit-doc-outer-box *, #ubit-thermal-preview-root, #ubit-thermal-preview-root *, .bill-page, .bill-page *, .printable-bill-page, .printable-bill-page *, .ubit-doc-container, .ubit-doc-container *) {
+  padding-left: 20px !important;
+}
+
+/* 7. Dense Panes & Long Text Column Caps to Prevent Horizontal Overflow */
+html body :is(.ubit-detail-right-pane, .ubit-godown-right-pane, .ubit-reports-main) table :is(th, td):not(.printable-invoice-wrapper, .printable-invoice-wrapper *, .ubit-invoice-outer-box, .ubit-invoice-outer-box *, .ubit-doc-outer-box, .ubit-doc-outer-box *, #ubit-thermal-preview-root, #ubit-thermal-preview-root *, .bill-page, .bill-page *, .printable-bill-page, .printable-bill-page *, .ubit-doc-container, .ubit-doc-container *) {
+  padding: 6px 8px !important;
+}
+
+html body :is(.ubit-detail-right-pane, .ubit-godown-right-pane, .ubit-reports-main) table :is(th.text-right, th[class*="text-right"]) + th:not(.text-right):not([class*="text-right"]):not(.text-center):not([class*="text-center"]),
+html body :is(.ubit-detail-right-pane, .ubit-godown-right-pane, .ubit-reports-main) table :is(td.text-right, td[class*="text-right"]) + td:not(.text-right):not([class*="text-right"]):not(.text-center):not([class*="text-center"]) {
+  padding-left: 20px !important;
+}
+
+html body .ubit-detail-right-pane table :is(th, td)[class*="max-w-[200px]"] {
+  max-width: 118px !important;
+}
+
+html body main table :is(th, td).max-w-sm {
+  max-width: 220px !important;
+}
+
+/* 6. Table Container - Smooth Horizontal Scroll on High-Column Statements (App UI only) */
+:where(.table-container, .overflow-x-auto, div:has(> table)):where(:not(.printable-invoice-wrapper, .ubit-invoice-outer-box, .ubit-doc-outer-box, #ubit-thermal-preview-root, .printable-invoice-wrapper *, .ubit-invoice-outer-box *, .ubit-doc-outer-box *, #ubit-thermal-preview-root *, .ubit-doc-container, .ubit-doc-container *)) {
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* ==========================================================================
+   7. LOGIN PAGE VIEWPORT-FILLING TYPOGRAPHY & LAYOUT SCALE
+   "in login page as you can see in the referance image the content does not
+    fill the page just increase the font size to fill the page"
+   Strictly scoped to the login page container only.
+   Note: Uses explicit pixel values to maintain exact scale regardless of root rem.
+   ========================================================================== */
+
+/* Login Page Hero (Left Column) */
+.bg-navy-900 {
+  padding: clamp(36px, 4.5vw, 64px) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+}
+
+/* Hero Top Branding */
+.bg-navy-900 .h-11.w-11 {
+  width: 60px !important;
+  height: 60px !important;
+  border-radius: 16px !important;
+}
+
+.bg-navy-900 .h-11.w-11 img {
+  width: 44px !important;
+  height: 44px !important;
+}
+
+.bg-navy-900 h1.text-xl {
+  font-family: var(--font-heading) !important;
+  font-size: 32px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.02em !important;
+  line-height: 1.15 !important;
+}
+
+.bg-navy-900 p.text-sky-400 {
+  font-family: var(--font-subheading) !important;
+  font-size: 16px !important;
+  font-weight: 600 !important;
+  margin-top: 4px !important;
+  letter-spacing: 0.01em !important;
+}
+
+/* Hero Middle Section: Expand container to fill screen width nicely */
+.bg-navy-900 .max-w-lg {
+  max-width: 720px !important;
+  width: 100% !important;
+  margin-top: auto !important;
+  margin-bottom: auto !important;
+  padding-top: 20px !important;
+  padding-bottom: 20px !important;
+}
+
+/* Hero Badge Tag */
+.bg-navy-900 div.inline-flex.rounded-full {
+  font-size: 15px !important;
+  padding: 8px 18px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.02em !important;
+  gap: 10px !important;
+}
+
+.bg-navy-900 div.inline-flex.rounded-full svg {
+  width: 18px !important;
+  height: 18px !important;
+}
+
+/* Hero Main Title */
+.bg-navy-900 h2.text-4xl {
+  font-family: var(--font-heading) !important;
+  font-size: clamp(42px, 3.4vw, 58px) !important;
+  font-weight: 700 !important;
+  line-height: 1.12 !important;
+  letter-spacing: -0.01em !important;
+  margin-top: 18px !important;
+  margin-bottom: 22px !important;
+}
+
+/* Hero Subtitle Description */
+.bg-navy-900 p.text-slate-400 {
+  font-family: var(--font-body) !important;
+  font-size: clamp(17px, 1.2vw, 20px) !important;
+  line-height: 1.65 !important;
+  color: #94a3b8 !important;
+  max-width: 660px !important;
+}
+
+/* Hero Feature Grid (4 items) */
+.bg-navy-900 .grid.grid-cols-2 {
+  gap: 22px 36px !important;
+  padding-top: 28px !important;
+}
+
+.bg-navy-900 .grid.grid-cols-2 > div {
+  font-family: var(--font-subheading) !important;
+  font-size: clamp(15px, 1.05vw, 18px) !important;
+  font-weight: 600 !important;
+  color: #e2e8f0 !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+}
+
+.bg-navy-900 .grid.grid-cols-2 svg {
+  width: 24px !important;
+  height: 24px !important;
+  min-width: 24px !important;
+}
+
+/* Hero Footer */
+.bg-navy-900 .border-t {
+  padding-top: 24px !important;
+}
+
+.bg-navy-900 .border-t span,
+.bg-navy-900 .border-t a {
+  font-size: 14px !important;
+  color: #64748b !important;
+}
+
+/* --------------------------------------------------------------------------
+   Login Card (Right Column)
+   -------------------------------------------------------------------------- */
+div:has(> .ubit-login-submit-btn),
+div:has(> form .ubit-login-submit-btn),
+.max-w-md:has(.ubit-login-submit-btn) {
+  max-width: min(580px, 94vw) !important;
+  padding: clamp(32px, 3.5vw, 48px) !important;
+  border-radius: 28px !important;
+  box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.7) !important;
+}
+
+/* Card Heading & Subtitle */
+div:has(> form .ubit-login-submit-btn) h2,
+.max-w-md:has(.ubit-login-submit-btn) h2 {
+  font-family: var(--font-heading) !important;
+  font-size: clamp(28px, 2vw, 34px) !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+  letter-spacing: var(--letter-spacing-heading) !important;
+  margin-bottom: 8px !important;
+}
+
+div:has(> form .ubit-login-submit-btn) > div > p.text-slate-400,
+.max-w-md:has(.ubit-login-submit-btn) > div > p.text-slate-400 {
+  font-family: var(--font-body) !important;
+  font-size: 16px !important;
+  line-height: 1.5 !important;
+  color: #94a3b8 !important;
+  margin-bottom: 24px !important;
+}
+
+/* Divider Text */
+div:has(> form .ubit-login-submit-btn) .uppercase,
+.max-w-md:has(.ubit-login-submit-btn) .uppercase {
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.08em !important;
+}
+
+/* Form Group & Inputs */
+div:has(> form .ubit-login-submit-btn) form,
+.max-w-md:has(.ubit-login-submit-btn) form {
+  gap: 22px !important;
+}
+
+div:has(> form .ubit-login-submit-btn) label,
+.max-w-md:has(.ubit-login-submit-btn) label {
+  font-family: var(--font-subheading) !important;
+  font-size: 15px !important;
+  font-weight: 600 !important;
+  color: #cbd5e1 !important;
+  margin-bottom: 8px !important;
+}
+
+div:has(> form .ubit-login-submit-btn) input:not([type="checkbox"]),
+.max-w-md:has(.ubit-login-submit-btn) input:not([type="checkbox"]) {
+  height: 52px !important;
+  font-family: var(--font-body) !important;
+  font-size: 16px !important;
+  padding-left: 50px !important;
+  padding-right: 50px !important;
+  border-radius: 14px !important;
+}
+
+/* Input Left Prefix Icon Container - Full Height Centering */
+div:has(> form .ubit-login-submit-btn) .relative > div.absolute,
+.max-w-md:has(.ubit-login-submit-btn) .relative > div.absolute {
+  position: absolute !important;
+  top: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  height: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding-left: 16px !important;
+  padding-right: 0 !important;
+  margin: 0 !important;
+  pointer-events: none !important;
+}
+
+/* Input Left Prefix Icons (User ID & Password Lock) - Scaled 1 size higher (20px) & centered */
+div:has(> form .ubit-login-submit-btn) .relative > div.absolute svg,
+.max-w-md:has(.ubit-login-submit-btn) .relative > div.absolute svg {
+  width: 20px !important;
+  height: 20px !important;
+  min-width: 20px !important;
+  min-height: 20px !important;
+}
+
+/* Password Eye Toggle Button - Full Height Centering */
+div:has(> form .ubit-login-submit-btn) .relative > button,
+.max-w-md:has(.ubit-login-submit-btn) .relative > button {
+  position: absolute !important;
+  top: 0 !important;
+  bottom: 0 !important;
+  right: 14px !important;
+  height: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: transparent !important;
+  border: none !important;
+  padding: 0 4px !important;
+  margin: 0 !important;
+}
+
+/* Password Eye Toggle SVG - Scaled 1 size higher (20px) & centered */
+div:has(> form .ubit-login-submit-btn) .relative > button svg,
+.max-w-md:has(.ubit-login-submit-btn) .relative > button svg {
+  width: 20px !important;
+  height: 20px !important;
+  min-width: 20px !important;
+  min-height: 20px !important;
+}
+
+/* Checkbox & Reset Password Row */
+div:has(> form .ubit-login-submit-btn) input[type="checkbox"],
+.max-w-md:has(.ubit-login-submit-btn) input[type="checkbox"] {
+  width: 20px !important;
+  height: 20px !important;
+  border-radius: 6px !important;
+}
+
+div:has(> form .ubit-login-submit-btn) label.cursor-pointer span,
+.max-w-md:has(.ubit-login-submit-btn) label.cursor-pointer span {
+  font-size: 15px !important;
+  color: #cbd5e1 !important;
+}
+
+div:has(> form .ubit-login-submit-btn) button[type="button"]:not(.ubit-demo-btn),
+.max-w-md:has(.ubit-login-submit-btn) button[type="button"]:not(.ubit-demo-btn) {
+  font-size: 15px !important;
+}
+
+/* Sign In & Continue Button */
+.ubit-login-submit-btn {
+  height: 54px !important;
+  font-family: var(--font-heading) !important;
+  font-size: 18px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.03em !important;
+  border-radius: 14px !important;
+  margin-top: 26px !important;
+}
+
+.ubit-login-submit-btn span {
+  font-family: var(--font-heading) !important;
+  font-size: 18px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.03em !important;
+}
+
+.ubit-login-submit-btn svg {
+  width: 22px !important;
+  height: 22px !important;
+}
+
+/* Demo Mode Button */
+.ubit-demo-btn {
+  height: 50px !important;
+  font-family: var(--font-heading) !important;
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.02em !important;
+  border-radius: 14px !important;
+}
+
+.ubit-demo-btn span {
+  font-family: var(--font-heading) !important;
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.02em !important;
+}
+
+/* Demo Description */
+div:has(> form .ubit-login-submit-btn) .pt-4 p,
+.max-w-md:has(.ubit-login-submit-btn) .pt-4 p {
+  font-size: 14px !important;
+  line-height: 1.55 !important;
+  color: #94a3b8 !important;
+  margin-top: 12px !important;
+}
+
+/* --------------------------------------------------------------------------
+   Compact Screen Height Adaptation (Laptops <= 820px height)
+   Ensures zero scrollbar overflow on 1366x768 and smaller displays
+   -------------------------------------------------------------------------- */
+@media (max-height: 820px) {
+  .bg-navy-900 {
+    padding: 24px 36px !important;
+  }
+  .bg-navy-900 .h-11.w-11 {
+    width: 48px !important;
+    height: 48px !important;
+  }
+  .bg-navy-900 .h-11.w-11 img {
+    width: 36px !important;
+    height: 36px !important;
+  }
+  .bg-navy-900 h1.text-xl {
+    font-size: 24px !important;
+  }
+  .bg-navy-900 p.text-sky-400 {
+    font-size: 13px !important;
+  }
+  .bg-navy-900 h2.text-4xl {
+    font-size: 38px !important;
+    margin-top: 10px !important;
+    margin-bottom: 12px !important;
+  }
+  .bg-navy-900 p.text-slate-400 {
+    font-size: 15px !important;
+    line-height: 1.5 !important;
+  }
+  .bg-navy-900 .grid.grid-cols-2 {
+    gap: 14px 24px !important;
+    padding-top: 16px !important;
+  }
+  .bg-navy-900 .grid.grid-cols-2 > div {
+    font-size: 14px !important;
+  }
+  .bg-navy-900 .grid.grid-cols-2 svg {
+    width: 18px !important;
+    height: 18px !important;
+  }
+  .bg-navy-900 .border-t {
+    padding-top: 14px !important;
+  }
+
+  div:has(> .ubit-login-submit-btn),
+  div:has(> form .ubit-login-submit-btn),
+  .max-w-md:has(.ubit-login-submit-btn) {
+    padding: 24px 32px !important;
+    max-width: 490px !important;
+  }
+  div:has(> form .ubit-login-submit-btn) h2,
+  .max-w-md:has(.ubit-login-submit-btn) h2 {
+    font-size: 26px !important;
+    margin-bottom: 4px !important;
+  }
+  div:has(> form .ubit-login-submit-btn) > div > p.text-slate-400,
+  .max-w-md:has(.ubit-login-submit-btn) > div > p.text-slate-400 {
+    font-size: 14px !important;
+    margin-bottom: 12px !important;
+  }
+  div:has(> form .ubit-login-submit-btn) form,
+  .max-w-md:has(.ubit-login-submit-btn) form {
+    gap: 12px !important;
+  }
+  div:has(> form .ubit-login-submit-btn) input:not([type="checkbox"]),
+  .max-w-md:has(.ubit-login-submit-btn) input:not([type="checkbox"]) {
+    height: 44px !important;
+    font-size: 14px !important;
+  }
+  div:has(> form .ubit-login-submit-btn) .relative > div.absolute svg,
+  .max-w-md:has(.ubit-login-submit-btn) .relative > div.absolute svg,
+  div:has(> form .ubit-login-submit-btn) .relative > button svg,
+  .max-w-md:has(.ubit-login-submit-btn) .relative > button svg {
+    width: 18px !important;
+    height: 18px !important;
+    min-width: 18px !important;
+    min-height: 18px !important;
+  }
+  .ubit-login-submit-btn {
+    height: 46px !important;
+    font-size: 16px !important;
+    margin-top: 14px !important;
+  }
+  .ubit-demo-btn {
+    height: 42px !important;
+    font-size: 14px !important;
+  }
+  div:has(> form .ubit-login-submit-btn) .pt-4,
+  .max-w-md:has(.ubit-login-submit-btn) .pt-4 {
+    padding-top: 10px !important;
+  }
+  div:has(> form .ubit-login-submit-btn) .pt-4 p,
+  .max-w-md:has(.ubit-login-submit-btn) .pt-4 p {
+    font-size: 12px !important;
+    margin-top: 6px !important;
+  }
+}
+
+/* ==========================================================================
+   PRINTABLE INVOICE & THERMAL RECEIPT PAPER ISOLATION + 1366px STATEMENT FIT
+   ========================================================================== */
+.printable-invoice-wrapper,
+.ubit-invoice-outer-box,
+.ubit-doc-outer-box,
+#ubit-thermal-preview-root {
+  box-sizing: border-box !important;
+}
+
+.ubit-invoice-outer-box table,
+.ubit-doc-outer-box table,
+#ubit-thermal-preview-root table {
+  width: 100% !important;
+  max-width: 100% !important;
+  border-collapse: collapse !important;
+}
+
+@media (max-width: 1480px) {
+  .ubit-accounting-container .ubit-acc-toolbar {
+    padding: 6px 8px !important;
+    gap: 4px !important;
+  }
+  .ubit-accounting-container .ubit-acc-toolbar > div {
+    gap: 4px !important;
+  }
+  .ubit-accounting-container .ubit-acc-toolbar h2 {
+    font-size: 14.5px !important;
+    letter-spacing: -0.02em !important;
+  }
+  .ubit-accounting-container .ubit-acc-toolbar button,
+  .ubit-accounting-container .ubit-acc-toolbar select,
+  .ubit-accounting-container .ubit-acc-toolbar input,
+  .ubit-accounting-container .ubit-acc-toolbar span {
+    font-size: 11px !important;
+  }
+  .ubit-accounting-container .ubit-acc-toolbar button {
+    padding: 3px 5px !important;
+  }
+  .ubit-accounting-container .ubit-acc-toolbar select,
+  .ubit-accounting-container .ubit-acc-toolbar input {
+    padding: 3px 5px !important;
+  }
+
+  main table.ubit-compact-1366 th,
+  main .ubit-reports-main table th {
+    font-size: 12px !important;
+    font-weight: 500 !important;
+    padding-left: 6px !important;
+    padding-right: 6px !important;
+    padding-top: 6px !important;
+    padding-bottom: 6px !important;
+    letter-spacing: 0.005em !important;
+  }
+
+  main table.ubit-compact-1366 td,
+  main table.ubit-compact-1366 td *,
+  main table.ubit-compact-1366 td.font-mono,
+  main table.ubit-compact-1366 td[class*="font-mono"],
+  main table.ubit-compact-1366 td.text-right,
+  main table.ubit-compact-1366 td[class*="text-right"],
+  main .ubit-reports-main table td,
+  main .ubit-reports-main table td *,
+  main .ubit-reports-main table td.font-mono,
+  main .ubit-reports-main table td[class*="font-mono"],
+  main .ubit-reports-main table td.text-right,
+  main .ubit-reports-main table td[class*="text-right"] {
+    font-size: 12px !important;
+    font-weight: 400 !important;
+    padding-left: 6px !important;
+    padding-right: 6px !important;
+    padding-top: 6px !important;
+    padding-bottom: 6px !important;
+  }
+
+  main table.ubit-compact-1366 td .flex,
+  main table.ubit-compact-1366 td div[class*="flex"] {
+    gap: 2px !important;
+  }
+
+  main table.ubit-compact-1366 td button,
+  main table.ubit-compact-1366 td button span {
+    font-size: 12px !important;
+    font-weight: 400 !important;
+    padding: 2px 4px !important;
+  }
+}
+
+
+
+/* ============================================================================
+   UNIFORM POPUP, PRINTOUT & SAVED PDF TYPOGRAPHY + POPUP HEADER ALIGNMENT
+   - Eliminates mismatched Consolas / monospace inside ALL popups, printouts,
+     thermal/A4 invoices, receipts, statements, and saved PDFs.
+   - Main app tables outside popups & printouts remain untouched.
+   ============================================================================ */
+:is(.ubit-popup-overlay, .ubit-popup-card, [role="dialog"], .printable-area, .printable-invoice-wrapper, .ubit-invoice-outer-box, .ubit-doc-outer-box, #ubit-thermal-preview-root, .bill-page, .printable-bill-page, .ubit-doc-container) {
+  font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+}
+
+html body :is(.ubit-popup-overlay, .ubit-popup-card, [role="dialog"], .printable-area, .printable-invoice-wrapper, .ubit-invoice-outer-box, .ubit-doc-outer-box, #ubit-thermal-preview-root, .bill-page, .printable-bill-page, .ubit-doc-container) :is(.font-mono, [class*="font-mono"], [style*="monospace"], code, pre, kbd, samp, .tabular-nums, .currency, .amount, .ubit-popup-doc-pill) {
+  font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif !important;
+  font-variant-numeric: tabular-nums lining-nums !important;
+}
+
+@media print {
+  html, body, body *,
+  .font-mono,
+  [class*="font-mono"],
+  [style*="monospace"],
+  .tabular-nums,
+  .currency,
+  .amount {
+    font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif !important;
+    font-variant-numeric: tabular-nums lining-nums !important;
+  }
+}
+
+/* Main Sidebar & Reports Sidebar Active vs Mild-White Inactive Contrast */
+aside.w-64 .dark-scroll div[class*="cursor-pointer"]:not([class*="border-l-4"]):not([class*="bg-slate-800/40"]):not([class*="bg-slate-800/60"]):not([class*="bg-white/10"]):not([class*="pl-9"]),
+aside.w-64 .dark-scroll div[class*="cursor-pointer"]:not([class*="border-l-4"]):not([class*="bg-slate-800/40"]):not([class*="bg-slate-800/60"]):not([class*="bg-white/10"]):not([class*="pl-9"]) span,
+aside.w-64 .dark-scroll div[class*="cursor-pointer"]:not([class*="border-l-4"]):not([class*="bg-slate-800/40"]):not([class*="bg-slate-800/60"]):not([class*="bg-white/10"]):not([class*="pl-9"]) svg,
+aside.w-64 .dark-scroll div[class*="cursor-pointer"]:not([class*="border-l-4"]):not([class*="bg-slate-800/40"]):not([class*="bg-slate-800/60"]):not([class*="bg-white/10"]):not([class*="pl-9"]) svg path,
+aside.w-64 div[class*="pl-9"]:not([class*="bg-white/10"]):not([class*="font-bold"]),
+aside.w-64 div[class*="pl-9"]:not([class*="bg-white/10"]):not([class*="font-bold"]) span,
+aside.w-64 div[class*="pl-9"]:not([class*="bg-white/10"]):not([class*="font-bold"]) button,
+aside.w-64 div[class*="pl-9"]:not([class*="bg-white/10"]):not([class*="font-bold"]) svg,
+aside.w-64 div[class*="pl-9"]:not([class*="bg-white/10"]):not([class*="font-bold"]) svg path {
+  color: rgba(255, 255, 255, 0.65) !important;
+  stroke: rgba(255, 255, 255, 0.65) !important;
+  opacity: 1 !important;
+}
+
+aside.w-64 .dark-scroll div[class*="cursor-pointer"]:hover:not([class*="border-l-4"]):not([class*="bg-slate-800/40"]):not([class*="bg-slate-800/60"]):not([class*="bg-white/10"]):not([class*="pl-9"]) span,
+aside.w-64 .dark-scroll div[class*="cursor-pointer"]:hover:not([class*="border-l-4"]):not([class*="bg-slate-800/40"]):not([class*="bg-slate-800/60"]):not([class*="bg-white/10"]):not([class*="pl-9"]) svg,
+aside.w-64 .dark-scroll div[class*="cursor-pointer"]:hover:not([class*="border-l-4"]):not([class*="bg-slate-800/40"]):not([class*="bg-slate-800/60"]):not([class*="bg-white/10"]):not([class*="pl-9"]) svg path,
+aside.w-64 div[class*="pl-9"]:hover:not([class*="bg-white/10"]):not([class*="font-bold"]) span,
+aside.w-64 div[class*="pl-9"]:hover:not([class*="bg-white/10"]):not([class*="font-bold"]) button,
+aside.w-64 div[class*="pl-9"]:hover:not([class*="bg-white/10"]):not([class*="font-bold"]) svg,
+aside.w-64 div[class*="pl-9"]:hover:not([class*="bg-white/10"]):not([class*="font-bold"]) svg path {
+  color: rgba(255, 255, 255, 0.92) !important;
+  stroke: rgba(255, 255, 255, 0.92) !important;
+}
+
+aside.w-64 div[class*="border-l-4"],
+aside.w-64 div[class*="border-l-4"] span,
+aside.w-64 div[class*="border-l-4"] svg,
+aside.w-64 div[class*="border-l-4"] svg path,
+aside.w-64 div[class*="bg-slate-800/40"],
+aside.w-64 div[class*="bg-slate-800/40"] span,
+aside.w-64 div[class*="bg-slate-800/40"] svg,
+aside.w-64 div[class*="bg-slate-800/40"] svg path,
+aside.w-64 div[class*="bg-slate-800/60"],
+aside.w-64 div[class*="bg-slate-800/60"] span,
+aside.w-64 div[class*="bg-slate-800/60"] svg,
+aside.w-64 div[class*="bg-slate-800/60"] svg path,
+aside.w-64 div[class*="pl-9"][class*="bg-white/10"],
+aside.w-64 div[class*="pl-9"][class*="bg-white/10"] span,
+aside.w-64 div[class*="pl-9"][class*="bg-white/10"] button,
+aside.w-64 div[class*="pl-9"][class*="bg-white/10"] svg,
+aside.w-64 div[class*="pl-9"][class*="bg-white/10"] svg path,
+aside.w-64 div[class*="pl-9"][class*="font-bold"],
+aside.w-64 div[class*="pl-9"][class*="font-bold"] span,
+aside.w-64 div[class*="pl-9"][class*="font-bold"] button,
+aside.w-64 div[class*="pl-9"][class*="font-bold"] svg,
+aside.w-64 div[class*="pl-9"][class*="font-bold"] svg path {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+  opacity: 1 !important;
+}
+
+/* ============================================================================
+   8. UNIFIED TABLE-LIKE LISTS (LEFT MASTER PANES & ACCOUNTING STATEMENTS)
+   Matches table system: 12px Segoe UI, 500 list column headers, 400 list rows
+   ============================================================================ */
+
+/* Party Details & Item Details left pane column header bar (Party Name | Amount, ITEM | QUANTITY) */
+html body div:has(+ .ubit-detail-right-pane) > div:has(+ .overflow-y-auto),
+html body div:has(+ .ubit-detail-right-pane) > div:has(+ .overflow-y-auto) *:not(svg):not(svg *) {
+  font-family: var(--font-table) !important;
+  font-size: var(--font-size-table-header) !important;
+  font-weight: var(--font-weight-table-header) !important;
+  line-height: 18px !important;
+}
+
+/* Party Details & Item Details left pane scrollable rows + amounts + subtitles */
+html body div:has(+ .ubit-detail-right-pane) > .overflow-y-auto > div,
+html body div:has(+ .ubit-detail-right-pane) > .overflow-y-auto > div *:not(svg):not(svg *) {
+  font-family: var(--font-table) !important;
+  font-size: var(--font-size-table-cell) !important;
+  font-weight: var(--font-weight-table-cell) !important;
+  font-variant-numeric: tabular-nums lining-nums !important;
+  line-height: 16px !important;
+}
+
+/* Profit & Loss & Balance Sheet statement rows + total summary bars */
+html body .ubit-accounting-container .space-y-3 > div.flex.justify-between,
+html body .ubit-accounting-container .space-y-3 > div.flex.justify-between *:not(svg):not(svg *),
+html body .ubit-accounting-container div.flex.justify-between.bg-slate-100:not(tr),
+html body .ubit-accounting-container div.flex.justify-between.bg-slate-100:not(tr) *:not(svg):not(svg *) {
+  font-family: var(--font-table) !important;
+  font-size: var(--font-size-table-cell) !important;
+  font-weight: var(--font-weight-table-cell) !important;
+  font-variant-numeric: tabular-nums lining-nums !important;
+  line-height: 16px !important;
+}
+
+/* Trial Balance TOTAL (BALANCED) footer bar */
+html body .ubit-accounting-container .bg-slate-100.border-t.border-slate-300,
+html body .ubit-accounting-container .bg-slate-100.border-t.border-slate-300 *:not(svg):not(svg *) {
+  font-family: var(--font-table) !important;
+  font-size: var(--font-size-table-cell) !important;
+  font-weight: var(--font-weight-table-cell) !important;
+  font-variant-numeric: tabular-nums lining-nums !important;
+  line-height: 18px !important;
+}
+
+
+/* === TRACK 3 & 4 UTILITY SHIMS & POPUP/ACCOUNTING SCROLL === */
+.min-h-0 { min-height: 0px !important; }
+.pb-8 { padding-bottom: 2rem !important; }
+.gap-1\.5 { gap: 0.375rem !important; }
+@media (min-width: 640px) {
+  .sm\:flex-nowrap { flex-wrap: nowrap !important; }
+}
+@media screen {
+  .ubit-popup-card .ubit-popup-body {
+    min-height: 0 !important;
+    padding-bottom: 2rem !important;
+  }
+}
+.ubit-accounting-container {
+  overflow-y: auto !important;
+}
+
+/* Item Details card: exact -2px font size reduction */
+html body main .ubit-item-details-card h2[class*="text-"] {
+  font-size: 18px !important;
+}
+html body main .ubit-item-details-card .ubit-item-status-badge {
+  font-size: 9px !important;
+}
+html body main .ubit-item-details-card button.ubit-item-action-boxed-btn,
+html body main .ubit-item-details-card button.ubit-item-action-boxed-btn span {
+  font-size: 11px !important;
+}
+html body main .ubit-item-details-card .ubit-item-label {
+  font-size: 10px !important;
+}
+html body main .ubit-item-details-card strong {
+  font-size: 11px !important;
+}
+html body main .ubit-item-details-card .ubit-item-tax-note {
+  font-size: 9px !important;
+}
+html body main .ubit-item-details-card .ubit-item-info-box .ubit-item-label {
+  font-size: 12px !important;
+}
+html body main .ubit-item-details-card .ubit-item-info-box strong {
+  font-size: 13px !important;
+}
+html body main .ubit-item-details-card .ubit-item-metrics-grid .ubit-item-label {
+  font-size: 12px !important;
+}
+html body main .ubit-item-details-card .ubit-item-metrics-grid strong {
+  font-size: 13px !important;
+}
+html body main .ubit-item-details-card .ubit-item-metrics-grid .ubit-item-tax-note {
+  font-size: 11px !important;
+}

@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign In — UBIT Pro ERP</title>
+  <script>
+    (function () {
+      if (window.location.protocol === 'file:') {
+        var href = window.location.href.split('?')[0].split('#')[0];
+        var dir = href.substring(0, href.lastIndexOf('/') + 1);
+        window.__UBIT_BASE_URI__ = dir;
+        var b = document.createElement('base');
+        b.href = dir;
+        document.head.appendChild(b);
+      }
+    })();
+  </script>
+  <link rel="icon" type="image/png" href="./assets/ubit-logo-transparent.png" />
+  <link rel="stylesheet" href="./assets/fonts/fonts.css" />
+  <link rel="stylesheet" href="./assets/ubit-login.css?v=20261112" />
+</head>
+<body>
+  <div class="ubit-login-shell">
+    <!-- Left Brand Hero Panel -->
+    <aside class="ubit-login-hero">
+      <div class="ubit-glow ubit-glow-top"></div>
+      <div class="ubit-glow ubit-glow-bottom"></div>
+
+      <div class="ubit-brand-row">
+        <div class="ubit-logo-badge">
+          <img src="./assets/ubit-logo-transparent.png" alt="UBIT Logo" />
+        </div>
+        <div>
+          <h1 class="ubit-brand-title">UBIT Pro ERP</h1>
+          <p class="ubit-brand-sub">Multi-Company Billing &amp; Accounting Suite</p>
+        </div>
+      </div>
+
+      <div class="ubit-hero-body">
+        <div class="ubit-hero-pill">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect width="16" height="20" x="4" y="2" rx="2" ry="2" />
+            <path d="M9 22v-4h6v4" />
+            <path d="M8 6h.01" />
+            <path d="M16 6h.01" />
+            <path d="M12 6h.01" />
+            <path d="M12 10h.01" />
+            <path d="M12 14h.01" />
+            <path d="M16 10h.01" />
+            <path d="M16 14h.01" />
+            <path d="M8 10h.01" />
+            <path d="M8 14h.01" />
+          </svg>
+          <span>Multi Company Management</span>
+        </div>
+
+        <h2 class="ubit-hero-heading">
+          Fast GST Billing, Easy to use<br />
+          <span class="ubit-hero-accent">&amp; Cloud Sync.</span>
+        </h2>
+
+        <p class="ubit-hero-desc">
+          Enterprise multi-company management, instant payment-to-invoice linking, and POS checkout in a single standalone desktop app.
+        </p>
+
+        <div class="ubit-feature-grid">
+          <div class="ubit-feature-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <path d="m9 12 2 2 4-4" />
+            </svg>
+            <span>Offline Database Backup</span>
+          </div>
+          <div class="ubit-feature-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <path d="m9 12 2 2 4-4" />
+            </svg>
+            <span>Invoice with UPI QR</span>
+          </div>
+          <div class="ubit-feature-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <path d="m9 12 2 2 4-4" />
+            </svg>
+            <span>Google Drive Backup</span>
+          </div>
+          <div class="ubit-feature-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <path d="m9 12 2 2 4-4" />
+            </svg>
+            <span>Role-Based User Permissions</span>
+          </div>
+        </div>
+      </div>
+
+      <footer class="ubit-hero-footer">
+        <span>Version 1.0.1</span>
+        <span>
+          ERP Designed and Managed by
+          <a href="https://www.ubittechnologiez.com/" target="_blank" rel="noopener noreferrer">UBIT Technologiez</a>
+        </span>
+      </footer>
+    </aside>
+
+    <!-- Right Credential Sign-In Card -->
+    <main class="ubit-login-panel">
+      <div class="ubit-login-card">
+        <div class="ubit-mobile-brand">
+          <div class="ubit-logo-badge">
+            <img src="./assets/ubit-logo-transparent.png" alt="UBIT Logo" />
+          </div>
+          <span class="ubit-brand-title">UBIT Pro ERP</span>
+        </div>
+
+        <h2 class="ubit-card-title">Sign In to Your Workspace</h2>
+        <p class="ubit-card-subtitle">Enter your assigned user credentials to access your&nbsp;companies.</p>
+
+        <div id="loginErrorBox" class="ubit-login-error" role="alert">
+          <span class="ubit-error-dot"></span>
+          <span id="loginErrorText"></span>
+        </div>
+
+        <form id="loginForm" class="ubit-login-form" autocomplete="off">
+          <div>
+            <label for="loginUsername" class="ubit-field-label">User ID / Username</label>
+            <div class="ubit-input-wrap">
+              <span class="ubit-input-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+                  <circle cx="12" cy="7" r="4" />
+                </svg>
+              </span>
+              <input id="loginUsername" name="username" type="text" required class="ubit-input" placeholder="" autofocus />
+            </div>
+          </div>
+
+          <div>
+            <label for="loginPassword" class="ubit-field-label">Password</label>
+            <div class="ubit-input-wrap">
+              <span class="ubit-input-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
+              </span>
+              <input id="loginPassword" name="password" type="password" required class="ubit-input ubit-input--password" placeholder="" />
+              <button type="button" id="togglePasswordBtn" class="ubit-eye-btn" aria-label="Show or hide password">
+                <svg id="eyeIconOpen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+                <svg id="eyeIconClosed" style="display:none;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+                  <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+                  <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+                  <line x1="2" x2="22" y1="2" y2="22" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="ubit-options-row">
+            <label class="ubit-remember-label">
+              <input type="checkbox" id="keepSignedIn" checked />
+              <span>Keep me signed in</span>
+            </label>
+            <button type="button" id="openResetModalBtn" class="ubit-reset-link">Reset Password</button>
+          </div>
+
+          <button type="submit" id="loginSubmitBtn" class="ubit-login-submit-btn">
+            <span id="loginSubmitSpinner" class="ubit-spinner" style="display:none;"></span>
+            <span id="loginSubmitContent" style="display:inline-flex;align-items:center;gap:8px;">
+              <span>Sign In &amp; Continue</span>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14" />
+                <path d="m12 5 7 7-7 7" />
+              </svg>
+            </span>
+          </button>
+        </form>
+
+        <div class="ubit-demo-section">
+          <button type="button" id="demoModeBtn" class="ubit-demo-btn">
+            Explore Software in Demo&nbsp;Mode (Sample&nbsp;Data)
+          </button>
+          <p class="ubit-demo-note">
+            Explore software features with sample dummy entries. You can create your own company&nbsp;anytime.
+          </p>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Reset Password Modal -->
+  <div id="resetPasswordModal" class="ubit-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="resetModalTitle">
+    <div class="ubit-modal-card">
+      <button type="button" id="closeResetModalBtn" class="ubit-modal-close" aria-label="Close">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 6 6 18" />
+          <path d="m6 6 12 12" />
+        </svg>
+      </button>
+
+      <div class="ubit-modal-head">
+        <span class="ubit-modal-icon">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" />
+            <circle cx="16.5" cy="7.5" r=".5" fill="currentColor" />
+          </svg>
+        </span>
+        <div>
+          <h3 id="resetModalTitle" class="ubit-modal-title">Reset Password</h3>
+          <p class="ubit-modal-sub">Update your account login password</p>
+        </div>
+      </div>
+
+      <div id="resetModalAlert" class="ubit-modal-alert"></div>
+
+      <form id="resetPasswordForm" class="ubit-modal-form">
+        <div>
+          <label for="resetUsername" class="ubit-field-label" style="font-size:12.5px;margin-bottom:5px;">User ID / Username</label>
+          <input id="resetUsername" type="text" required class="ubit-modal-input" placeholder="Enter your username" />
+        </div>
+        <div>
+          <label for="resetCurrentPassword" class="ubit-field-label" style="font-size:12.5px;margin-bottom:5px;">Current Password</label>
+          <input id="resetCurrentPassword" type="password" required class="ubit-modal-input" placeholder="Current password" />
+        </div>
+        <div>
+          <label for="resetNewPassword" class="ubit-field-label" style="font-size:12.5px;margin-bottom:5px;">New Password</label>
+          <input id="resetNewPassword" type="password" required class="ubit-modal-input" placeholder="Enter new strong password" />
+        </div>
+        <div class="ubit-mac-box">
+          <span>Current Device MAC:</span>
+          <span id="resetMacDisplay" class="ubit-mac-val">Detecting...</span>
+        </div>
+        <div class="ubit-modal-actions">
+          <button type="button" id="cancelResetModalBtn" class="ubit-btn-cancel">Cancel</button>
+          <button type="submit" id="resetSubmitBtn" class="ubit-btn-primary-sm">Reset Password</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="./assets/ubit-login.js?v=20261111"></script>
+</body>
+</html>
