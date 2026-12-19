@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#FFFFFF" />
+  <title>UBIT Pro ERP — Mobile</title>
+  <link rel="icon" type="image/png" href="./assets/ubit-logo.png" />
+  <link rel="apple-touch-icon" href="./assets/ubit-logo.png" />
+  <link rel="stylesheet" href="./assets/ubit-mobile.css" />
+</head>
+<body>
+  <!-- Internet Required Overlay -->
+  <div id="offlineOverlay" class="offline-overlay hidden">
+    <div class="offline-card">
+      <div class="offline-icon">📡</div>
+      <h2>Internet Connection Required</h2>
+      <p>UBIT Pro ERP Mobile is a live cloud application. Please connect to Wi-Fi or mobile data to sync with the server.</p>
+      <button type="button" class="btn-primary-pill" onclick="window.UbitMobile && window.UbitMobile.retryConnection()">Retry Connection</button>
+    </div>
+  </div>
+
+  <!-- Login / License Gate Screen -->
+  <div id="mobileLoginScreen" class="login-screen hidden">
+    <div class="login-shell">
+      <div class="login-brand">
+        <img src="./assets/ubit-logo.png" alt="UBIT Pro ERP" class="login-logo" />
+        <h1>UBIT Pro ERP</h1>
+      </div>
+
+      <form id="mobileLoginForm" class="login-card">
+        <div id="mobileLoginError" class="login-error hidden"></div>
+
+        <label class="m-label">User ID</label>
+        <input id="mLoginUser" type="text" class="m-input" placeholder="Enter User ID" autocomplete="username" required />
+
+        <label class="m-label">Password</label>
+        <div class="m-pass-wrap">
+          <input id="mLoginPass" type="password" class="m-input m-input-pass" placeholder="Enter Password" autocomplete="current-password" required />
+          <button type="button" id="mTogglePassBtn" class="m-pass-toggle hidden" aria-label="Show password">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+          </button>
+        </div>
+
+        <div class="device-bond-box hidden" style="display:none;">
+          <span class="device-bond-label">Mobile Device ID (License Bonded)</span>
+          <span id="mDeviceIdDisplay" class="device-bond-val">Detecting...</span>
+        </div>
+
+        <label class="m-remember-row" style="display:flex;align-items:center;gap:8px;margin:10px 0 14px;font-size:13px;font-weight:600;color:#344054;cursor:pointer;">
+          <input type="checkbox" id="mKeepSignedIn" checked style="width:16px;height:16px;accent-color:#1570EF;" />
+          <span>Keep me signed in</span>
+        </label>
+
+        <button type="submit" id="mLoginBtn" class="btn-login-submit">Sign In</button>
+        <button type="button" id="mDemoModeBtn" class="btn-demo-login" onclick="window.UbitMobile && window.UbitMobile.enterDemoMode()">Explore in Demo Mode (No Login)</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main Mobile App Shell -->
+  <div id="mobileAppShell" class="mobile-shell hidden">
+    <!-- Top App Bar -->
+    <header class="m-topbar">
+      <button type="button" class="m-company-btn" onclick="UbitMobile.openCompanySwitcher()">
+        <div id="mCompanyAvatar" class="m-company-avatar"><img src="./assets/ubit-logo.png" alt="UBIT" /></div>
+        <div class="m-company-title-wrap">
+          <span id="mCompanyName" class="m-company-name">Loading...</span>
+          <span class="m-sync-badge" id="mSyncBadge"><span class="sync-dot"></span> Live 5s</span>
+        </div>
+      </button>
+
+      <div class="m-topbar-actions">
+        <button type="button" class="m-icon-btn" title="More Actions" onclick="UbitMobile.openTopbarMenuSheet()">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Scrollable Viewport -->
+    <main id="mMainContent" class="m-content"></main>
+
+    <!-- Floating Red Pill Action Button (shown on HOME & ITEMS) -->
+    <button id="mFabBtn" type="button" class="m-fab hidden" onclick="UbitMobile.handleFabClick()">
+      <span id="mFabIcon">₹</span>
+      <span id="mFabText">Add New Sale</span>
+    </button>
+
+    <!-- Bottom Navigation Bar (4 Tabs matching reference) -->
+    <nav class="m-bottom-nav">
+      <button type="button" class="m-nav-item active" data-tab="home" onclick="UbitMobile.switchTab('home')">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        <span>HOME</span>
+      </button>
+      <button type="button" class="m-nav-item" data-tab="dashboard" onclick="UbitMobile.switchTab('dashboard')">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        <span>DASHBOARD</span>
+      </button>
+      <button type="button" class="m-nav-item" data-tab="items" onclick="UbitMobile.switchTab('items')">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+        <span>ITEMS</span>
+      </button>
+      <button type="button" class="m-nav-item" data-tab="menu" onclick="UbitMobile.switchTab('menu')">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        <span>MENU</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Bottom Sheet / Modal Container -->
+  <div id="mSheetBackdrop" class="m-sheet-backdrop hidden" onclick="UbitMobile.closeSheet(event)">
+    <div id="mSheetPanel" class="m-sheet-panel" onclick="event.stopPropagation()"></div>
+  </div>
+
+  <!-- Full-Screen Subpage Modal (for Reports, Forms, Print Preview, Activity) -->
+  <div id="mFullModal" class="m-full-modal hidden"></div>
+
+  <!-- Toast -->
+  <div id="mToast" class="m-toast hidden"></div>
+
+  <script src="./assets/ubit-mobile.js"></script>
+</body>
+</html>
