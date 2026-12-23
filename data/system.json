@@ -55,7 +55,8 @@
       "isRestricted": false,
       "isAuthenticated": true,
       "createdBy": "Pradheep",
-      "createdAt": "2026-12-23T08:50:41.012Z"
+      "createdAt": "2026-12-23T08:50:41.012Z",
+      "passwordHash": "4f35bf3a5de6965e04292133a99fe5dbc729a12e36d8f967a358884b189a5dd9"
     },
     {
       "id": "usr_1798015896050",
