@@ -351,7 +351,12 @@
     try { cfg = JSON.parse(localStorage.getItem('ubit_erp_github_config_v1') || '{}') || {}; } catch (e) {}
     const sysGh = (state.systemData && state.systemData.githubConfig) || {};
     let tok = '';
-    try { tok = sessionStorage.getItem('ubit_github_token_session') || localStorage.getItem('ubit_github_token_session') || ''; } catch (e) {}
+    try {
+      tok = sessionStorage.getItem('ubit_github_token_session') ||
+        localStorage.getItem('ubit_github_token_session') ||
+        sessionStorage.getItem('ubit_erp_github_token_v1') ||
+        localStorage.getItem('ubit_erp_github_token_v1') || '';
+    } catch (e) {}
     return {
       owner: sysGh.owner || cfg.owner || 'invosthirahfoodshpllp',
       repo: sysGh.repo || cfg.repo || 'UBIT-Pro-ERP',
@@ -512,11 +517,13 @@
       }
 
       if (!authResult) {
-        // Fetch authoritative system.json + license-admin.html registry
-        sysData = await fetchJsonNoStore(`${getDataBaseUrl()}/data/system.json`).catch(() => null);
-        if (!sysData) {
+        // Fetch live authoritative system.json via GitHub API (not stale CDN)
+        sysData = await fetchDbJson('data/system.json').catch(() => null);
+        const hasRemoteUsers = !!(sysData && Array.isArray(sysData.users) && sysData.users.length > 0);
+        if (!hasRemoteUsers) {
           sysData = await fetchJsonNoStore(`${CLOUD_BASE}/data/system.json`).catch(() => null);
         }
+        const gotRemote = !!(sysData && Array.isArray(sysData.users) && sysData.users.length > 0);
         if (!sysData) {
           sysData = {
             users: [
@@ -526,15 +533,21 @@
           };
         }
         const adminRegUsers = await fetchLicenseAdminRegistryUsers();
-        let localUsers = [];
-        try {
-          const rawSys = localStorage.getItem('ubit_erp_cloud_system_v1');
-          if (rawSys) {
-            const parsedLocal = JSON.parse(rawSys);
-            if (parsedLocal && Array.isArray(parsedLocal.users)) localUsers = parsedLocal.users;
-          }
-        } catch (e) {}
-        sysData.users = mergeMobileUsers(mergeMobileUsers(sysData.users || [], adminRegUsers), localUsers);
+        if (gotRemote) {
+          // Remote server data always wins for existing users; never let stale localStorage overwrite
+          sysData.users = mergeMobileUsers(adminRegUsers, sysData.users);
+        } else {
+          let localUsers = [];
+          try {
+            const rawSys = localStorage.getItem('ubit_erp_cloud_system_v1');
+            if (rawSys) {
+              const parsedLocal = JSON.parse(rawSys);
+              if (parsedLocal && Array.isArray(parsedLocal.users)) localUsers = parsedLocal.users;
+            }
+          } catch (e) {}
+          sysData.users = mergeMobileUsers(mergeMobileUsers(adminRegUsers, sysData.users || []), localUsers);
+        }
+        try { localStorage.setItem('ubit_erp_cloud_system_v1', JSON.stringify(sysData)); } catch (e) {}
         state.systemData = sysData;
       }
 
@@ -546,6 +559,9 @@
         }
         if (found.isRestricted) {
           throw new Error('Access Suspended: Software usage restricted by Administrator.');
+        }
+        if (!isSuperAdmin(found) && found.isAuthenticated === false && !found.isTrial) {
+          throw new Error('Account Pending Approval: Please wait for Super Admin to activate your license.');
         }
         if (!isSuperAdmin(found)) {
           const licType = found.licenseType || 'desktop_mobile';
@@ -712,17 +728,22 @@
       if (!isLocalOrApiHost()) {
         sysData = await fetchDbJson('data/system.json').catch(() => null);
         const adminRegUsers = await fetchLicenseAdminRegistryUsers();
-        const localUsers = getLocalStoredUsers();
+        const hasRemoteUsers = !!(sysData && Array.isArray(sysData.users) && sysData.users.length > 0);
         if (!sysData) sysData = { users: [] };
-        let merged = mergeMobileUsers(sysData.users || [], adminRegUsers);
-        if (localUsers.length > 0) {
-          merged = mergeMobileUsers(merged, localUsers);
+        let merged;
+        if (hasRemoteUsers) {
+          // Remote server data always wins for existing users
+          merged = mergeMobileUsers(adminRegUsers, sysData.users);
+        } else {
+          const localUsers = getLocalStoredUsers();
+          merged = mergeMobileUsers(adminRegUsers, localUsers);
         }
         const deletedSet = new Set(getDeletedUsernames());
         if (deletedSet.size > 0) {
           merged = merged.filter(u => u && u.username && !deletedSet.has(String(u.username).toLowerCase()));
         }
         sysData.users = merged;
+        try { localStorage.setItem('ubit_erp_cloud_system_v1', JSON.stringify(sysData)); } catch (e) {}
       } else if (isSuperAdmin(state.user)) {
         try {
           const tok = state.token || sessionStorage.getItem('ubit_session_token') || localStorage.getItem('ubit_session_token') || '';
@@ -5795,7 +5816,10 @@
     try {
       const raw = localStorage.getItem('ubit_erp_github_config_v1');
       if (raw) cfg = Object.assign({}, JSON.parse(raw) || {}, cfg);
-      const tok = sessionStorage.getItem('ubit_erp_github_token_v1') || localStorage.getItem('ubit_erp_github_token_v1');
+      const tok = sessionStorage.getItem('ubit_erp_github_token_v1') ||
+        localStorage.getItem('ubit_erp_github_token_v1') ||
+        sessionStorage.getItem('ubit_github_token_session') ||
+        localStorage.getItem('ubit_github_token_session');
       if (tok && !cfg.token) cfg.token = tok;
     } catch (e) {}
     if (!cfg.owner && window.location.hostname.endsWith('.github.io')) {
