@@ -699,9 +699,13 @@
         if (token) {
           sessionStorage.setItem(GITHUB_TOKEN_SESSION_KEY, token);
           localStorage.setItem(GITHUB_TOKEN_SESSION_KEY, token);
+          sessionStorage.setItem('ubit_github_token_session', token);
+          localStorage.setItem('ubit_github_token_session', token);
         } else {
           sessionStorage.removeItem(GITHUB_TOKEN_SESSION_KEY);
           localStorage.removeItem(GITHUB_TOKEN_SESSION_KEY);
+          sessionStorage.removeItem('ubit_github_token_session');
+          localStorage.removeItem('ubit_github_token_session');
         }
       } catch (e) {}
       updateGithubStatusUI();
@@ -870,7 +874,8 @@
       }
       const branch = cfg.branch || 'main';
       const cleanPath = path.replace(/^\/+/, '');
-      const apiUrl = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${cleanPath}?ref=${encodeURIComponent(branch)}&_t=${Date.now()}`;
+      const basePutUrl = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${cleanPath}`;
+      const apiUrl = `${basePutUrl}?ref=${encodeURIComponent(branch)}&_t=${Date.now()}`;
 
       let sha = null;
       try {
@@ -898,7 +903,7 @@
       if (sha) putBody.sha = sha;
 
       try {
-        const putRes = await fetch(apiUrl, {
+        const putRes = await fetch(basePutUrl, {
           method: 'PUT',
           headers: {
             'Accept': 'application/vnd.github+json',
@@ -1048,32 +1053,32 @@
       // 2. Only fall back to GitHub Cloud / embedded registry / localStorage when no authoritative local server responded
       if (!hasAuthoritativeServer) {
         const cloudSys = await fetchCloudSystemJson();
-        if (cloudSys && Array.isArray(cloudSys.users) && cloudSys.users.length > 0) {
-          gathered = mergeUsersLists(cloudSys.users, gathered);
-        }
-
-        // 3. Merge embedded HTML license registry (#ubit-license-registry)
+        const hasCloudUsers = !!(cloudSys && Array.isArray(cloudSys.users) && cloudSys.users.length > 0);
         const embeddedUsers = getEmbeddedRegistryUsers();
-        if (embeddedUsers.length > 0) {
-          gathered = mergeUsersLists(gathered, embeddedUsers);
-        }
-
-        // 4. Always merge LocalStorage + memory so unsynced additions/edits persist across refresh and win over stale cloud JSON
-        try {
-          const raw = localStorage.getItem(SYSTEM_KEY);
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (Array.isArray(parsed.users) && parsed.users.length > 0) {
-              gathered = mergeUsersLists(gathered, parsed.users);
-            }
+        if (hasCloudUsers) {
+          // GitHub Cloud data/system.json is authoritative; never let stale localStorage overwrite it
+          gathered = mergeUsersLists(embeddedUsers, cloudSys.users);
+          // Clear stale deleted-user tombstones if the server still has them unless we just deleted locally in this session
+        } else {
+          if (embeddedUsers.length > 0) {
+            gathered = mergeUsersLists(gathered, embeddedUsers);
           }
-        } catch (e) {}
-        if (Array.isArray(allUsers) && allUsers.length > 0) {
-          gathered = mergeUsersLists(gathered, allUsers);
-        }
-        const deletedSet = new Set(getDeletedUsernames());
-        if (deletedSet.size > 0) {
-          gathered = gathered.filter(u => u && u.username && !deletedSet.has(u.username.toLowerCase()));
+          try {
+            const raw = localStorage.getItem(SYSTEM_KEY);
+            if (raw) {
+              const parsed = JSON.parse(raw);
+              if (Array.isArray(parsed.users) && parsed.users.length > 0) {
+                gathered = mergeUsersLists(gathered, parsed.users);
+              }
+            }
+          } catch (e) {}
+          if (Array.isArray(allUsers) && allUsers.length > 0) {
+            gathered = mergeUsersLists(gathered, allUsers);
+          }
+          const deletedSet = new Set(getDeletedUsernames());
+          if (deletedSet.size > 0) {
+            gathered = gathered.filter(u => u && u.username && !deletedSet.has(u.username.toLowerCase()));
+          }
         }
       }
 
@@ -1342,6 +1347,7 @@
         await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
       } catch (e) {}
       sessionStorage.removeItem(GITHUB_TOKEN_SESSION_KEY);
+      sessionStorage.removeItem('ubit_github_token_session');
       sessionStorage.removeItem('ubit_session_token');
       localStorage.removeItem('ubit_session_token');
       sessionStorage.removeItem(ADMIN_SESSION_KEY);
