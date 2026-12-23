@@ -761,6 +761,18 @@
             logout('License changed to Desktop Only by Administrator.');
             return;
           }
+          if (!isSuperAdmin(liveUser)) {
+            const mExp = String(liveUser.expiryDate || '').trim().match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+            const expDt = mExp ? new Date(parseInt(mExp[3], 10), parseInt(mExp[2], 10) - 1, parseInt(mExp[1], 10), 23, 59, 59, 999) : null;
+            if (expDt && Date.now() > expDt.getTime()) {
+              logout(liveUser.isTrial ? '7-Day Trial Expired. Please contact Super Admin to approve and extend your license.' : 'License Expired. Please contact Super Admin to renew.');
+              return;
+            }
+            if (liveUser.isAuthenticated === false && !liveUser.isTrial) {
+              logout('Account Pending Approval by Super Admin.');
+              return;
+            }
+          }
         }
       }
 
@@ -5909,6 +5921,14 @@
     }
   }
 
+  async function adminApproveUser(uid) {
+    const users = (state.systemData && Array.isArray(state.systemData.users)) ? state.systemData.users.map(u => {
+      if (u && u.id === uid) return Object.assign({}, u, { isAuthenticated: true, isTrial: false, approvedAt: new Date().toISOString() });
+      return u;
+    }) : [];
+    if (await persistAdminUsers(users)) showToast('User approved & activated');
+  }
+
   async function adminToggleRestrict(uid) {
     const users = (state.systemData && Array.isArray(state.systemData.users)) ? state.systemData.users.map(u => {
       if (u && u.id === uid) return Object.assign({}, u, { isRestricted: !u.isRestricted });
@@ -5999,16 +6019,21 @@
 
       ${filtered.map(u => {
         const superAdm = isSuperAdmin(u);
+        const isPendingTrial = !superAdm && (u.isTrial === true || u.isAuthenticated === false);
+        const pillCls = u.isRestricted ? 'unpaid' : (isPendingTrial ? 'partial' : 'paid');
+        const pillText = u.isRestricted ? 'RESTRICTED' : (isPendingTrial ? 'PENDING TRIAL' : 'ACTIVE');
+        const compLabel = u.companyName || (Array.isArray(u.assignedCompanyIds) && u.assignedCompanyIds.includes('comp_demo') ? 'UBIT Demo Enterprise' : ((u.assignedCompanyIds || [])[0] || ''));
         return `
           <div class="m-txn-card">
             <div class="m-txn-top">
               <div class="m-txn-party">${esc(u.username)} ${superAdm ? '(Admin)' : ''}</div>
-              <span class="m-pill ${u.isRestricted ? 'unpaid' : 'paid'}">${u.isRestricted ? 'RESTRICTED' : 'ACTIVE'}</span>
+              <span class="m-pill ${pillCls}">${pillText}</span>
             </div>
-            <div style="font-size:11px;color:#475569;margin-top:3px;">${esc(u.name || u.username)} • ${esc(u.licenseType || 'desktop_mobile')}</div>
+            <div style="font-size:11px;color:#475569;margin-top:3px;">${esc(u.name || u.username)}${compLabel ? ' • ' + esc(compLabel) : ''} • ${esc(u.licenseType || 'desktop_mobile')}</div>
             <div style="font-size:11px;color:#64748b;margin-top:2px;">Desktop: ${u.desktopLicenseCount || 1} | Mobile: ${u.mobileLicenseCount || 1} | Exp: ${esc(u.expiryDate || 'Permanent')}</div>
             ${superAdm ? '' : `
               <div class="m-admin-actions-row">
+                ${isPendingTrial ? `<button type="button" class="m-admin-btn primary" onclick="UbitMobile.adminApproveUser('${esc(u.id)}')">Approve</button>` : ''}
                 <button type="button" class="m-admin-btn" onclick="UbitMobile.adminOpenResetPwd('${esc(u.id)}')">Reset PWD</button>
                 <button type="button" class="m-admin-btn" onclick="UbitMobile.adminToggleRestrict('${esc(u.id)}')">${u.isRestricted ? 'Unrestrict' : 'Restrict'}</button>
                 <button type="button" class="m-admin-btn danger" onclick="UbitMobile.adminDeleteUser('${esc(u.id)}')">Delete</button>
@@ -6400,6 +6425,7 @@
     openInvoiceDesigner,
     generateRandomAdminPwd,
     adminCreateUser,
+    adminApproveUser,
     adminToggleRestrict,
     adminDeleteUser,
     adminOpenResetPwd,

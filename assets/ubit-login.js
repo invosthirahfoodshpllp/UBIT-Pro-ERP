@@ -534,7 +534,13 @@
       return { success: false, error: 'Access Suspended: Software usage has been restricted by Administrator.' };
     }
     if (!isSuperAdminUser(found) && isUserExpired(found)) {
+      if (found.isTrial) {
+        return { success: false, error: '7-Day Trial Expired: Please contact Super Admin to approve and extend your license.' };
+      }
       return { success: false, error: 'License Expired: Please contact Administrator to renew your subscription.' };
+    }
+    if (!isSuperAdminUser(found) && found.isAuthenticated === false && !found.isTrial) {
+      return { success: false, error: 'Account Pending Approval: Please wait for Super Admin to activate your license.' };
     }
     const licType = found.licenseType || 'desktop_mobile';
     if (!isSuperAdminUser(found)) {

@@ -2130,6 +2130,35 @@ function getCompanyData(companyOverride) { return window.__ubitGetCompanyData ? 
         return;
       }
 
+      // 1b. Check 7-day trial / license expiry & Super Admin approval
+      const parseDMYLocal = (str) => {
+        const m = String(str || '').trim().match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+        if (!m) return null;
+        return new Date(parseInt(m[3], 10), parseInt(m[2], 10) - 1, parseInt(m[1], 10), 23, 59, 59, 999);
+      };
+      const expDt = parseDMYLocal(serverUser.expiryDate);
+      const isExp = !!(expDt && Date.now() > expDt.getTime());
+      const isUnapprovedNonTrial = serverUser.isAuthenticated === false && !serverUser.isTrial;
+      if (isExp || isUnapprovedNonTrial) {
+        window.__ubitLicenseBlocked = true;
+        if (!document.getElementById('ubit-license-blocked-overlay')) {
+          const ov = document.createElement('div');
+          ov.id = 'ubit-license-blocked-overlay';
+          ov.style.cssText = 'position:fixed;inset:0;z-index:999999;background:rgba(16,38,60,0.92);display:flex;align-items:center;justify-content:center;padding:24px;font-family:inherit;';
+          const title = isUnapprovedNonTrial ? 'Account Pending Super Admin Approval' : (serverUser.isTrial ? '7-Day Trial Expired' : 'License Expired');
+          const msg = isUnapprovedNonTrial
+            ? 'Your account is waiting for Super Admin approval in License Admin. Data sync and entries are paused until approved.'
+            : 'Your license/trial has expired. Background sync and new entries are locked, and all existing company data remains safe on the server. Please contact Super Admin to extend your license.';
+          ov.innerHTML = '<div style="background:#fff;max-width:440px;width:100%;border-radius:14px;padding:28px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,0.35);">' +
+            '<h2 style="margin:0 0 10px;color:#10263c;font-size:20px;font-weight:800;">' + title + '</h2>' +
+            '<p style="margin:0 0 20px;color:#475569;font-size:13px;line-height:1.5;">' + msg + '</p>' +
+            '<button onclick="sessionStorage.removeItem(\'gst_erp_session_auth\');localStorage.removeItem(\'gst_erp_session_auth\');window.location.replace(\'./login.html\');" style="background:#10263c;color:#fff;border:none;border-radius:8px;padding:10px 22px;font-weight:700;font-size:13px;cursor:pointer;">Back to Login</button>' +
+            '</div>';
+          document.body.appendChild(ov);
+        }
+        return;
+      }
+
       // 2. Check single active MAC ID - if logged in from another PC, auto logout this device
       const normalize = s => String(s || '').trim().toUpperCase().replace(/[:-]/g, '');
       if (myMac && serverUser.activeMacId && normalize(serverUser.activeMacId) !== normalize(myMac)) {

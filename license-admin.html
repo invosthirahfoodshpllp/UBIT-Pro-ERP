@@ -1512,8 +1512,10 @@
 
       usersList.forEach((u) => {
         const isSuper = u.username.toLowerCase() === 'pradheep' || u.username.toLowerCase() === 'hari';
+        const isPendingTrial = !isSuper && (u.isTrial === true || u.isAuthenticated === false);
         const expired = !isSuper && isExpired(u.expiryDate);
         const daysLeft = u.expiryDate ? getDaysRemaining(u.expiryDate) : null;
+        const companyLabel = u.companyName || (Array.isArray(u.assignedCompanyIds) && u.assignedCompanyIds.includes('comp_demo') ? 'UBIT Demo Enterprise' : ((u.assignedCompanyIds || [])[0] || 'Unassigned'));
         const desktopMacs = Array.isArray(u.bondedDesktopMacs) && u.bondedDesktopMacs.length > 0
           ? u.bondedDesktopMacs
           : ((u.activeMacId || u.bondedMacId) ? [u.activeMacId || u.bondedMacId] : []);
@@ -1545,8 +1547,9 @@
                   <span>${u.username}</span>
                   ${isSuper ? '<span class="text-[9px] bg-[#10263c] text-white px-1.5 py-0.5 rounded font-bold">ADMIN</span>' : ''}
                   ${u.isRestricted ? '<span class="text-[9px] bg-slate-200 text-[#10263c] border border-slate-400 px-1.5 py-0.5 rounded font-bold">RESTRICTED</span>' : ''}
+                  ${isPendingTrial && !u.isRestricted && !expired ? '<span class="text-[9px] bg-amber-100 text-amber-800 border border-amber-300 px-1.5 py-0.5 rounded font-bold">7-DAY TRIAL</span>' : ''}
                 </div>
-                <div class="text-[10px] text-slate-500 font-mono">${u.name || u.role || 'Client'}</div>
+                <div class="text-[10px] text-slate-500 font-mono">${u.name || u.role || 'Client'} · <span class="text-[#10263c] font-semibold">${companyLabel}</span></div>
               </div>
             </div>
           </td>
@@ -1643,6 +1646,21 @@
                     class="px-2 py-0.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[10px] font-bold"
                   >
                     Enable Access
+                  </button>
+                </div>
+              </div>
+            ` : isPendingTrial ? `
+              <div class="space-y-1">
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full ${expired ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-amber-50 text-amber-800 border border-amber-300'} text-[10px] font-bold">
+                  ${expired ? 'Trial Expired' : 'Pending Trial'}
+                </span>
+                <div>
+                  <button
+                    onclick="handleAuthenticateUser('${u.id}')"
+                    class="px-2 py-0.5 bg-[#10263c] hover:bg-[#1e3a5f] text-white rounded text-[10px] font-bold"
+                    title="Approve license and activate full access"
+                  >
+                    Approve
                   </button>
                 </div>
               </div>
@@ -1896,6 +1914,7 @@
         desktopLicenseCount,
         mobileLicenseCount,
         assignedCompanyIds: ['comp_demo'],
+        companyName: 'UBIT Demo Enterprise',
         expiryDate,
         validityDays: days,
         bondedMacId: null,
@@ -1906,7 +1925,9 @@
         bondedMobileMacs: [],
         macHistory: [],
         isRestricted: false,
+        isTrial: false,
         isAuthenticated: true,
+        permissions: { dashboard: true, party: true, items: true, sales: true, purchase: true, expenses: true, reports: true, cashBank: true, settings: true },
         createdBy: currentAdmin,
         createdAt: new Date().toISOString()
       };
@@ -2033,8 +2054,12 @@
       const u = allUsers.find(x => x.id === userId);
       if (!u) return;
       u.isAuthenticated = true;
+      u.isTrial = false;
+      u.approvedAt = new Date().toISOString();
+      u.approvedBy = sessionStorage.getItem(ADMIN_SESSION_KEY) || 'Pradheep';
+      renderUsersTable(allUsers);
       await persistUsersOrRevert(() => {
-        showToast(`User ${u.username} authenticated successfully!`);
+        showToast(`User ${u.username} approved & activated successfully!`);
         renderUsersTable(allUsers);
       });
     }
@@ -2077,6 +2102,7 @@
       u.expiryDate = getTodayDMY(baseDate);
       u.validityDays = String(Number(u.validityDays || 0) + Number(daysToAdd));
       u.isAuthenticated = true;
+      u.isTrial = false;
 
       renderUsersTable(allUsers);
       await persistUsersOrRevert(() => {

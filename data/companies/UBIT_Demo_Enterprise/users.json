@@ -1,0 +1,52 @@
+[
+    {
+        "id":  "usr_pradheep",
+        "username":  "Pradheep",
+        "name":  "Pradheep (Admin)",
+        "role":  "Admin",
+        "companyId":  "comp_demo",
+        "companyName":  "UBIT Demo Enterprise",
+        "isAuthenticated":  true,
+        "isTrial":  false,
+        "isActive":  true,
+        "isRestricted":  false,
+        "expiryDate":  "",
+        "licenseType":  "desktop_mobile",
+        "permissions":  {
+                            "dashboard":  true,
+                            "party":  true,
+                            "items":  true,
+                            "sales":  true,
+                            "purchase":  true,
+                            "expenses":  true,
+                            "reports":  true,
+                            "cashBank":  true,
+                            "settings":  true
+                        }
+    },
+    {
+        "id":  "usr_hari",
+        "username":  "Hari",
+        "name":  "Hari (Admin)",
+        "role":  "Admin",
+        "companyId":  "comp_demo",
+        "companyName":  "UBIT Demo Enterprise",
+        "isAuthenticated":  true,
+        "isTrial":  false,
+        "isActive":  true,
+        "isRestricted":  false,
+        "expiryDate":  "",
+        "licenseType":  "desktop_mobile",
+        "permissions":  {
+                            "dashboard":  true,
+                            "party":  true,
+                            "items":  true,
+                            "sales":  true,
+                            "purchase":  true,
+                            "expenses":  true,
+                            "reports":  true,
+                            "cashBank":  true,
+                            "settings":  true
+                        }
+    }
+]
