@@ -14062,7 +14062,11 @@ window.__ubitDownloadFYStatementsToFolders = async function(opts) {
       try { cfg = JSON.parse(localStorage.getItem('ubit_erp_github_config_v1') || '{}') || {}; } catch (e) {}
       let tok = cfg.token || '';
       try {
-        tok = tok || sessionStorage.getItem('ubit_github_token_session') || localStorage.getItem('ubit_github_token_session') || '';
+        tok = tok ||
+          sessionStorage.getItem('ubit_github_token_session') ||
+          localStorage.getItem('ubit_github_token_session') ||
+          sessionStorage.getItem('ubit_erp_github_token_v1') ||
+          localStorage.getItem('ubit_erp_github_token_v1') || '';
       } catch (e) {}
       return {
         owner: cfg.owner || DEFAULT_OWNER,
