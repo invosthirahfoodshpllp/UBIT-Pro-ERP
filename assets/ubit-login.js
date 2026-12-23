@@ -223,7 +223,10 @@
     }
     let sessTok = '';
     try {
-      sessTok = sessionStorage.getItem(GITHUB_TOKEN_SESSION_KEY) || localStorage.getItem(GITHUB_TOKEN_SESSION_KEY) || '';
+      sessTok = sessionStorage.getItem(GITHUB_TOKEN_SESSION_KEY) ||
+        localStorage.getItem(GITHUB_TOKEN_SESSION_KEY) ||
+        sessionStorage.getItem('ubit_erp_github_token_v1') ||
+        localStorage.getItem('ubit_erp_github_token_v1') || '';
     } catch (e) {}
     return {
       owner: cfg.owner || DEFAULT_GH.owner,
@@ -495,28 +498,26 @@
       } catch (e) {}
     }
 
-    // Cloud GitHub authentication (authoritative data/system.json + license-admin.html registry)
-    let sys = await fetchCloudJson('data/system.json');
-    if (!sys || !Array.isArray(sys.users)) {
-      sys = { users: [] };
+    // Cloud GitHub authentication (authoritative data/system.json; never let stale localStorage overwrite server fields)
+    const remoteSys = await fetchCloudJson('data/system.json');
+    const hasRemoteUsers = !!(remoteSys && Array.isArray(remoteSys.users) && remoteSys.users.length > 0);
+    let sys = hasRemoteUsers ? remoteSys : { users: [] };
+    if (hasRemoteUsers) {
+      const adminRegUsers = await fetchLicenseAdminRegistryUsers();
+      // Only add users from adminRegUsers that are missing on remote; remote always wins for existing users
+      sys.users = mergeSystemUsers(adminRegUsers, sys.users);
+    } else {
+      const adminRegUsers = await fetchLicenseAdminRegistryUsers();
+      let localUsers = [];
       try {
         const rawSys = localStorage.getItem(SYSTEM_KEY);
         if (rawSys) {
           const parsedLocal = JSON.parse(rawSys);
-          if (parsedLocal && Array.isArray(parsedLocal.users)) sys = parsedLocal;
+          if (parsedLocal && Array.isArray(parsedLocal.users)) localUsers = parsedLocal.users;
         }
       } catch (e) {}
+      sys.users = mergeSystemUsers(adminRegUsers, localUsers);
     }
-    const adminRegUsers = await fetchLicenseAdminRegistryUsers();
-    let localUsers = [];
-    try {
-      const rawSys = localStorage.getItem(SYSTEM_KEY);
-      if (rawSys) {
-        const parsedLocal = JSON.parse(rawSys);
-        if (parsedLocal && Array.isArray(parsedLocal.users)) localUsers = parsedLocal.users;
-      }
-    } catch (e) {}
-    sys.users = mergeSystemUsers(mergeSystemUsers(sys.users || [], adminRegUsers), localUsers);
     if (!sys || !Array.isArray(sys.users) || sys.users.length === 0) {
       return { success: false, error: 'Unable to reach GitHub Cloud server. Please check your internet connection.' };
     }
