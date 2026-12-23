@@ -1,1 +1,121 @@
-﻿{"users":[{"id":"usr_pradheep","username":"Pradheep","name":"Pradheep (Admin)","password":"pbkdf2:100000:66dd00263596bd9373ff4c84238f3377:8173b5e18bad0eb482c124b639ba73e444f7bb51fffe60ad72e068acf9e0842e","role":"Admin","licenseType":"desktop_mobile","licenseCount":1,"assignedCompanyIds":["comp_demo"],"createdAt":"2026-10-13T22:00:00.000Z","macHistory":[],"isAuthenticated":true},{"id":"usr_hari","username":"Hari","name":"Hari (Admin)","password":"pbkdf2:100000:c76b3867082a5c1aec52f21f558eaa9e:abe051660366352f32ffcd5ba775577f5ccdc2ed3964b8addc87a06a2e03bc21","role":"Admin","licenseType":"desktop_mobile","licenseCount":1,"assignedCompanyIds":["comp_demo"],"createdAt":"2026-10-13T22:00:00.000Z","macHistory":[],"isAuthenticated":true}],"backupConfig":{"localBackupEnabled":true,"localBackupPath":"d:\\ERP\\UBIT Pro ERP 15-10-2026\\data\\backups","localBackupTime":"23:00","lastLocalBackup":"2026-10-15T17:30:00.031Z","gdriveEnabled":true,"gdriveAccountEmail":"","gdriveSyncTimes":["13:00","21:00"],"lastGdriveBackup":null,"gdriveFolder":"GST_ERP_Backups"},"settings":{"defaultCurrency":"₹","syncPort":4500,"enableLanSync":true},"githubConfig":{"enabled":true,"owner":"","repo":"","branch":"main","token":"","websiteDomain":"","autoRealtimeSync":true,"autoDailyFolderBackup":true,"backupRootFolder":"Backups","lastSyncAt":null,"lastBackupFolder":null,"connected":false}}
+{
+  "users": [
+    {
+      "id": "usr_pradheep",
+      "username": "Pradheep",
+      "name": "Pradheep (Admin)",
+      "password": "pbkdf2:100000:66dd00263596bd9373ff4c84238f3377:8173b5e18bad0eb482c124b639ba73e444f7bb51fffe60ad72e068acf9e0842e",
+      "role": "Admin",
+      "licenseType": "desktop_mobile",
+      "licenseCount": 1,
+      "assignedCompanyIds": [
+        "comp_demo"
+      ],
+      "createdAt": "2026-10-13T22:00:00.000Z",
+      "macHistory": [],
+      "isAuthenticated": true
+    },
+    {
+      "id": "usr_hari",
+      "username": "Hari",
+      "name": "Hari (Admin)",
+      "password": "pbkdf2:100000:c76b3867082a5c1aec52f21f558eaa9e:abe051660366352f32ffcd5ba775577f5ccdc2ed3964b8addc87a06a2e03bc21",
+      "role": "Admin",
+      "licenseType": "desktop_mobile",
+      "licenseCount": 1,
+      "assignedCompanyIds": [
+        "comp_demo"
+      ],
+      "createdAt": "2026-10-13T22:00:00.000Z",
+      "macHistory": [],
+      "isAuthenticated": true
+    },
+    {
+      "id": "usr_1798015841012",
+      "username": "NT",
+      "name": "Narmadha Trader",
+      "password": "sha256:4f35bf3a5de6965e04292133a99fe5dbc729a12e36d8f967a358884b189a5dd9",
+      "role": "Biller",
+      "licenseType": "desktop_mobile",
+      "licenseCount": 1,
+      "desktopLicenseCount": 1,
+      "mobileLicenseCount": 1,
+      "assignedCompanyIds": [
+        "comp_demo"
+      ],
+      "expiryDate": "14/06/2035",
+      "validityDays": "3095",
+      "bondedMacId": null,
+      "activeMacId": null,
+      "bondedDesktopMacs": [],
+      "bondedMobileMacId": null,
+      "activeMobileMacId": null,
+      "bondedMobileMacs": [],
+      "macHistory": [],
+      "isRestricted": false,
+      "isAuthenticated": true,
+      "createdBy": "Pradheep",
+      "createdAt": "2026-12-23T08:50:41.012Z"
+    },
+    {
+      "id": "usr_1798015896050",
+      "username": "Sathish",
+      "name": "Narmadha Trader",
+      "password": "sha256:3a0da6f0c1c1cbde11b47a97491733e28eaee11881aeec296f297c975958ebe7",
+      "role": "Biller",
+      "licenseType": "desktop_mobile",
+      "licenseCount": 1,
+      "desktopLicenseCount": 1,
+      "mobileLicenseCount": 1,
+      "assignedCompanyIds": [
+        "comp_demo"
+      ],
+      "expiryDate": "14/06/2035",
+      "validityDays": "3095",
+      "bondedMacId": null,
+      "activeMacId": null,
+      "bondedDesktopMacs": [],
+      "bondedMobileMacId": null,
+      "activeMobileMacId": null,
+      "bondedMobileMacs": [],
+      "macHistory": [],
+      "isRestricted": false,
+      "isAuthenticated": true,
+      "createdBy": "Pradheep",
+      "createdAt": "2026-12-23T08:51:36.050Z"
+    }
+  ],
+  "backupConfig": {
+    "localBackupEnabled": true,
+    "localBackupPath": "d:\\ERP\\UBIT Pro ERP 15-10-2026\\data\\backups",
+    "localBackupTime": "23:00",
+    "lastLocalBackup": "2026-10-15T17:30:00.031Z",
+    "gdriveEnabled": true,
+    "gdriveAccountEmail": "",
+    "gdriveSyncTimes": [
+      "13:00",
+      "21:00"
+    ],
+    "lastGdriveBackup": null,
+    "gdriveFolder": "GST_ERP_Backups"
+  },
+  "settings": {
+    "defaultCurrency": "₹",
+    "syncPort": 4500,
+    "enableLanSync": true
+  },
+  "githubConfig": {
+    "enabled": true,
+    "owner": "",
+    "repo": "",
+    "branch": "main",
+    "token": "",
+    "websiteDomain": "",
+    "autoRealtimeSync": true,
+    "autoDailyFolderBackup": true,
+    "backupRootFolder": "Backups",
+    "lastSyncAt": null,
+    "lastBackupFolder": null,
+    "connected": false
+  }
+}
