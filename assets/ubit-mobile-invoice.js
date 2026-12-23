@@ -1,0 +1,381 @@
+/* UBIT Pro ERP — Mobile Invoice Engine Adapter
+ * Renders the EXACT same invoice engine (assets/ubit-invoice-engine.js)
+ * used by the Website & Desktop app, including all 6 GST designs,
+ * E-Invoice QR, UPI Scan-to-Pay QR, bank details, signature, and acknowledgement.
+ */
+(function (window) {
+  "use strict";
+
+  const FRAGMENT = Symbol("Fragment");
+  const SVG_TAGS = new Set(["svg", "path", "rect", "circle", "line", "polyline", "polygon", "g", "defs", "clipPath", "text"]);
+  const VOID_TAGS = new Set(["br", "hr", "img", "input", "meta", "link", "area", "base", "col", "embed", "param", "source", "track", "wbr"]);
+  const UNITLESS_CSS = new Set([
+    "opacity", "zIndex", "fontWeight", "lineHeight", "flex", "flexGrow", "flexShrink",
+    "order", "zoom", "gridColumn", "gridRow", "fillOpacity", "strokeOpacity", "strokeWidth"
+  ]);
+
+  const TEMPLATES = [
+    { id: "gst_template_1", name: "Invoice Design 1", sub: "Classic Standard" },
+    { id: "gst_template_2", name: "Invoice Design 2", sub: "Modern Top Banner" },
+    { id: "gst_template_3", name: "Invoice Design 3", sub: "Executive Double Frame" },
+    { id: "gst_template_4", name: "Invoice Design 4", sub: "Clean Split Header" },
+    { id: "gst_template_5", name: "Invoice Design 5", sub: "Compact Retail Slip" },
+    { id: "gst_template_6", name: "Invoice Design 6", sub: "Executive Boxed Grid" }
+  ];
+
+  function escHtml(v) {
+    return String(v ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function styleObjToString(style) {
+    if (!style) return "";
+    if (typeof style === "string") return style;
+    const parts = [];
+    for (const [k, v] of Object.entries(style)) {
+      if (v === undefined || v === null || v === "" || v === false) continue;
+      const cssKey = k.startsWith("--") ? k : k.replace(/([A-Z])/g, "-$1").toLowerCase();
+      let cssVal = v;
+      if (typeof v === "number" && !UNITLESS_CSS.has(k) && v !== 0) {
+        cssVal = v + "px";
+      }
+      parts.push(cssKey + ":" + cssVal);
+    }
+    return parts.join(";");
+  }
+
+  function jsx(type, props, key) {
+    return { type, props: props || {}, key };
+  }
+
+  const jsxRuntime = { jsx, jsxs: jsx, Fragment: FRAGMENT };
+
+  function attrName(k, isSvg) {
+    if (k === "className") return "class";
+    if (k === "htmlFor") return "for";
+    if (isSvg) {
+      if (k === "viewBox" || k === "preserveAspectRatio" || k === "clipPath") return k;
+      if (k === "shapeRendering") return "shape-rendering";
+      if (k === "strokeWidth") return "stroke-width";
+      if (k === "strokeLinecap") return "stroke-linecap";
+      if (k === "strokeLinejoin") return "stroke-linejoin";
+      if (k === "textAnchor") return "text-anchor";
+      if (k === "fillRule") return "fill-rule";
+      if (k === "clipRule") return "clip-rule";
+    }
+    return k.toLowerCase();
+  }
+
+  function vnodeToHtml(node, inSvg) {
+    if (node === null || node === undefined || node === false || node === true) return "";
+    if (typeof node === "string" || typeof node === "number") return escHtml(node);
+    if (Array.isArray(node)) {
+      let out = "";
+      for (let i = 0; i < node.length; i++) out += vnodeToHtml(node[i], inSvg);
+      return out;
+    }
+    if (typeof node !== "object") return "";
+    const { type, props } = node;
+    if (type === FRAGMENT) {
+      return vnodeToHtml(props ? props.children : null, inSvg);
+    }
+    if (typeof type === "function") {
+      try {
+        return vnodeToHtml(type(props || {}), inSvg);
+      } catch (err) {
+        return "";
+      }
+    }
+    if (typeof type !== "string") return "";
+
+    const isSvg = inSvg || SVG_TAGS.has(type);
+    const p = props || {};
+    let attrs = "";
+    for (const [k, v] of Object.entries(p)) {
+      if (k === "children" || k === "key" || k === "ref" || k === "dangerouslySetInnerHTML") continue;
+      if (k.startsWith("on") && typeof v === "function") continue;
+      if (v === undefined || v === null || v === false) continue;
+      if (k === "style") {
+        const s = styleObjToString(v);
+        if (s) attrs += ` style="${escHtml(s)}"`;
+        continue;
+      }
+      const name = attrName(k, isSvg);
+      if (v === true) {
+        attrs += ` ${name}`;
+      } else {
+        attrs += ` ${name}="${escHtml(v)}"`;
+      }
+    }
+
+    if (VOID_TAGS.has(type)) {
+      return `<${type}${attrs} />`;
+    }
+
+    let inner = "";
+    if (p.dangerouslySetInnerHTML && typeof p.dangerouslySetInnerHTML.__html === "string") {
+      inner = p.dangerouslySetInnerHTML.__html;
+    } else if (p.children !== undefined) {
+      inner = vnodeToHtml(p.children, isSvg);
+    }
+    return `<${type}${attrs}>${inner}</${type}>`;
+  }
+
+  function amountToWordsIndian(num) {
+    const n = Math.round(Math.abs(Number(num) || 0));
+    if (n === 0) return "Zero Rupees Only";
+    const a = [
+      "", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten",
+      "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"
+    ];
+    const b = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+    function inWords(x) {
+      if (x < 20) return a[x];
+      if (x < 100) return b[Math.floor(x / 10)] + (x % 10 ? " " + a[x % 10] : "");
+      if (x < 1000) return a[Math.floor(x / 100)] + " Hundred" + (x % 100 ? " " + inWords(x % 100) : "");
+      if (x < 100000) return inWords(Math.floor(x / 1000)) + " Thousand" + (x % 1000 ? " " + inWords(x % 1000) : "");
+      if (x < 10000000) return inWords(Math.floor(x / 100000)) + " Lakh" + (x % 100000 ? " " + inWords(x % 100000) : "");
+      return inWords(Math.floor(x / 10000000)) + " Crore" + (x % 10000000 ? " " + inWords(x % 10000000) : "");
+    }
+    const paise = Math.round((Math.abs(Number(num) || 0) - n) * 100);
+    return (Number(num) < 0 ? "Minus " : "") + inWords(n) + " Rupees" + (paise > 0 ? " and " + inWords(paise) + " Paise" : "") + " Only";
+  }
+
+  if (typeof window.__ubitToWords !== "function") {
+    window.__ubitToWords = amountToWordsIndian;
+  }
+
+  function formatDateDDMMYYYY(val) {
+    if (!val) return "-";
+    const raw = String(val).trim();
+    const iso = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (iso) return `${iso[3]}/${iso[2]}/${iso[1]}`;
+    const dmy = raw.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+    if (dmy) return `${dmy[1]}/${dmy[2]}/${dmy[3]}`;
+    const d = new Date(raw);
+    if (!isNaN(d.getTime())) {
+      return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
+    }
+    return raw;
+  }
+
+  function getDocMeta(type) {
+    const t = String(type || "Sale").toLowerCase();
+    if (t.includes("purchase order")) return { title: "PURCHASE ORDER", isSaleDoc: false, isSaleOrderDoc: false, isPurchaseDoc: true };
+    if (t.includes("debit note") || t.includes("purchase return")) return { title: "DEBIT NOTE (PURCHASE RETURN)", isSaleDoc: false, isSaleOrderDoc: false, isPurchaseDoc: true };
+    if (t.includes("purchase")) return { title: "PURCHASE BILL", isSaleDoc: false, isSaleOrderDoc: false, isPurchaseDoc: true };
+    if (t.includes("credit note") || t.includes("sale return")) return { title: "CREDIT NOTE (SALE RETURN)", isSaleDoc: true, isSaleOrderDoc: false, isPurchaseDoc: false };
+    if (t.includes("delivery challan") || t.includes("challan")) return { title: "DELIVERY CHALLAN", isSaleDoc: true, isSaleOrderDoc: false, isPurchaseDoc: false, isDeliveryChallanDoc: true };
+    if (t.includes("sale order")) return { title: "SALE ORDER", isSaleDoc: false, isSaleOrderDoc: true, isPurchaseDoc: false };
+    if (t.includes("proforma")) return { title: "PROFORMA INVOICE", isSaleDoc: true, isSaleOrderDoc: false, isPurchaseDoc: false };
+    if (t.includes("estimate") || t.includes("quotation")) return { title: "ESTIMATE / QUOTATION", isSaleDoc: true, isSaleOrderDoc: false, isPurchaseDoc: false };
+    if (t.includes("payment-in") || t.includes("payment in")) return { title: "PAYMENT RECEIPT", isSaleDoc: true, isSaleOrderDoc: false, isPurchaseDoc: false };
+    if (t.includes("payment-out") || t.includes("payment out")) return { title: "PAYMENT VOUCHER", isSaleDoc: false, isSaleOrderDoc: false, isPurchaseDoc: true };
+    if (t.includes("expense")) return { title: "EXPENSE VOUCHER", isSaleDoc: false, isSaleOrderDoc: false, isPurchaseDoc: true };
+    return { title: "TAX INVOICE", isSaleDoc: true, isSaleOrderDoc: false, isPurchaseDoc: false };
+  }
+
+  function buildInvoiceObject(txn, type, company) {
+    const t = txn || {};
+    const c = company || {};
+    const docMeta = getDocMeta(type);
+    const itemPool = Array.isArray(c.items) ? c.items : [];
+    const items = Array.isArray(t.items) && t.items.length > 0 ? t.items.map(it => {
+      const qty = Number(it.qty ?? it.quantity ?? 1) || 0;
+      const price = Number(it.price ?? it.rate ?? it.salePrice ?? 0) || 0;
+      const gstRate = Number(it.gstRate ?? it.taxRate ?? it.gst ?? 0) || 0;
+      const lineTotal = Number(it.total ?? it.amount ?? (qty * price * (1 + gstRate / 100))) || 0;
+      const matchedItem = itemPool.find(x => x && ((it.itemId && x.id === it.itemId) || (it.name && String(x.name || "").trim().toLowerCase() === String(it.name || "").trim().toLowerCase())));
+      return Object.assign({}, it, {
+        name: it.name || it.itemName || "Item",
+        hsn: it.hsn || it.hsnCode || it.hsnSac || (matchedItem && (matchedItem.hsn || matchedItem.hsnCode || matchedItem.hsnSac)) || "",
+        batch: it.batchNo || it.batch || "",
+        qty,
+        unit: it.unit || "PCS",
+        price,
+        gstRate,
+        finalRate: Number(it.finalRate || (qty > 0 ? lineTotal / qty : price)),
+        total: lineTotal
+      });
+    }) : [
+      {
+        name: t.category || t.notes || (docMeta.title + " Entry"),
+        hsn: "-",
+        qty: 1,
+        unit: "",
+        price: Number(t.grandTotal ?? t.totalAmount ?? t.amount ?? 0) || 0,
+        gstRate: 0,
+        total: Number(t.grandTotal ?? t.totalAmount ?? t.amount ?? 0) || 0
+      }
+    ];
+
+    const grandTotal = Number(t.grandTotal ?? t.totalAmount ?? t.amount ?? 0) || 0;
+    const paidAmount = Number(t.paidAmount ?? t.receivedAmount ?? 0) || 0;
+    const balanceDue = t.balanceDue !== undefined ? Math.max(0, Number(t.balanceDue) || 0) : Math.max(0, grandTotal - paidAmount);
+    const partyPool = Array.isArray(c.parties) ? c.parties : [];
+    const matchedParty = partyPool.find(p => p && ((t.partyId && p.id === t.partyId) || (t.partyName && String(p.name || "").trim().toLowerCase() === String(t.partyName || "").trim().toLowerCase())));
+    const docNo = t.invoiceNo || t.billNo || t.orderNo || t.quotationNo || t.challanNo || t.receiptNo || t.voucherNo || t.noteNo || t.invoiceNumber || t.number || t.id || "-";
+
+    return Object.assign({}, t, {
+      invoiceNo: docNo,
+      date: t.date || t.createdAt || new Date().toISOString().slice(0, 10),
+      dueDate: t.dueDate || t.validUntil || "",
+      partyName: t.partyName || t.payee || (matchedParty && matchedParty.name) || t.category || "Walk-in Customer",
+      partyAddress: t.partyAddress || (matchedParty && (matchedParty.billingAddress || matchedParty.address)) || "",
+      partyPhone: t.partyPhone || (matchedParty && matchedParty.phone) || "",
+      partyGstin: t.partyGstin || t.gstin || (matchedParty && matchedParty.gstin) || "",
+      partyState: t.partyState || (matchedParty && matchedParty.state) || c.state || "Tamil Nadu",
+      placeOfSupply: t.placeOfSupply || (matchedParty && matchedParty.state) || c.state || "Tamil Nadu",
+      marketingStaff: t.marketingStaff || t.marketingPerson || t.salesman || "-",
+      ewayBillNo: t.ewayBillNo || t.ewayBillNumber || "-",
+      einvoiceNumber: t.einvoiceNumber || t.irn || t.eInvoiceNo || "-",
+      items,
+      grandTotal,
+      paidAmount,
+      balanceDue,
+      subTotal: Number(t.subTotal ?? t.subtotal ?? grandTotal) || 0,
+      cgstTotal: Number(t.cgstTotal ?? 0) || 0,
+      sgstTotal: Number(t.sgstTotal ?? 0) || 0,
+      igstTotal: Number(t.igstTotal ?? 0) || 0,
+      paymentMode: t.paymentMode || t.mode || "Cash",
+      isPurchaseDoc: docMeta.isPurchaseDoc
+    });
+  }
+
+  function renderInvoiceHtml(txn, type, company, options) {
+    if (typeof window.__ubitRenderInvoiceDesign !== "function") {
+      return { html: '<div style="padding:20px;text-align:center;color:#475569;">Invoice engine is still loading… Please retry.</div>', paperWidthPx: 794, paperHeightPx: 1123, docTitle: "INVOICE" };
+    }
+    const opts = options || {};
+    const c = company || {};
+    const compMeta = c.meta || c;
+    const docMeta = getDocMeta(type);
+    const tplId = opts.templateId || compMeta.templateId || compMeta.invoiceTemplate || c.templateId || c.invoiceTemplate || "gst_template_1";
+    const paperSize = opts.paperSize || compMeta.paperSize || c.paperSize || "A4";
+    const orientation = opts.orientation || compMeta.orientation || c.orientation || "portrait";
+    const isDemo = c.id === "comp_demo" || c.id === "comp_demo_workspace" || String(c.name || "").toLowerCase().includes("ubit demo");
+    const demoRemoved = Boolean(c._logoRemoved || (c.meta && c.meta._logoRemoved));
+    const logoUrl = c.logoUrl || compMeta.logoUrl || ((!demoRemoved && isDemo) ? "./assets/ubit-logo.png" : "");
+
+    const bankAccounts = Array.isArray(c.bankAccounts) ? c.bankAccounts.filter(b => b && !b.isDeleted) : [];
+    const defBank = bankAccounts.find(b => b.isDefault) || bankAccounts[0] || null;
+
+    const inv = buildInvoiceObject(txn, type, c);
+    // Preserve desktop rule: Sale Invoice / Debit Note / Purchase / etc. show ack based on company setting
+    let showAck = compMeta.showAckSlip !== false;
+    if (docMeta.title === "PURCHASE BILL") showAck = false;
+    if (docMeta.title === "SALE ORDER" && compMeta.hideAckSaleOrder) showAck = false;
+    if (docMeta.title.includes("CREDIT NOTE") && compMeta.hideAckCreditNote) showAck = false;
+    if (docMeta.title.includes("CHALLAN") && compMeta.hideAckDeliveryChallan) showAck = false;
+    if (docMeta.title.includes("DEBIT NOTE") && compMeta.hideAckDebitNote) showAck = false;
+
+    const compPayload = Object.assign({}, compMeta, c, {
+      name: c.name || c.businessName || compMeta.name || "UBIT Pro ERP",
+      address: c.address || compMeta.address || "",
+      phone: c.phone || compMeta.phone || "",
+      email: c.email || compMeta.email || "",
+      gstin: c.gstin || compMeta.gstin || "",
+      state: c.state || compMeta.state || "Tamil Nadu",
+      logoUrl,
+      templateId: tplId,
+      paperSize,
+      orientation,
+      customTitle: docMeta.title,
+      isPurchaseDoc: docMeta.isPurchaseDoc,
+      isDeliveryChallanDoc: Boolean(docMeta.isDeliveryChallanDoc),
+      qrComponent: window.__ubitQRComponent || null,
+      bankAccounts
+    });
+
+    const spec = (typeof window.__ubitGetPaperSpec === "function")
+      ? window.__ubitGetPaperSpec(paperSize, orientation)
+      : { widthPx: 794, heightPx: 1123 };
+
+    const qrUrl = defBank && (defBank.upiId || defBank.upi) ? "" : "";
+    const vnode = window.__ubitRenderInvoiceDesign(
+      tplId,
+      inv,
+      compPayload,
+      defBank,
+      qrUrl,
+      jsxRuntime,
+      formatDateDDMMYYYY,
+      docMeta.isSaleDoc,
+      docMeta.isSaleOrderDoc,
+      showAck
+    );
+
+    const html = vnodeToHtml(vnode, false);
+    return {
+      html,
+      templateId: tplId,
+      paperSize,
+      orientation,
+      paperWidthPx: Math.max(240, Number(spec.sheetWidthPx || spec.widthPx || 794)),
+      paperHeightPx: Math.max(320, Number(spec.sheetHeightPx || spec.heightPx || 1123)),
+      docTitle: docMeta.title,
+      docNo: inv.invoiceNo
+    };
+  }
+
+  function printInvoiceHtml(invoiceHtml, docTitle, paperSize, orientation) {
+    const pageSpec = (paperSize || "A4") + " " + (orientation || "portrait");
+    const engineStyles = (document.getElementById("ubit-invoice-engine-styles") || {}).textContent || "";
+    const printCss = `
+      @page { size: ${pageSpec}; margin: 0mm !important; }
+      html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif; }
+      .print-root { display: flex; justify-content: center; align-items: flex-start; padding: 6mm; box-sizing: border-box; width: 100%; }
+      ${engineStyles}
+      .flex { display: flex; } .inline-flex { display: inline-flex; } .flex-col { flex-direction: column; } .flex-1 { flex: 1 1 0%; }
+      .items-center { align-items: center; } .justify-between { justify-content: space-between; } .shrink-0 { flex-shrink: 0; }
+      .w-full { width: 100%; } .mx-auto { margin-left: auto; margin-right: auto; } .box-border { box-sizing: border-box; }
+      .bg-white { background-color: #ffffff; } .bg-transparent { background-color: transparent; }
+      .border { border: 1px solid #cbd5e1; } .border-b { border-bottom: 1px solid #cbd5e1; }
+      .border-slate-300 { border-color: #cbd5e1; } .border-collapse { border-collapse: collapse; }
+      .rounded { border-radius: 4px; } .rounded-md { border-radius: 6px; } .rounded-lg { border-radius: 8px; }
+      .text-left { text-align: left; } .text-center { text-align: center; } .text-right { text-align: right; }
+      .text-white { color: #ffffff; } .text-slate-800 { color: #1e293b; } .text-slate-900 { color: #0f172a; }
+      .font-bold { font-weight: 700; } .font-black { font-weight: 900; } .uppercase { text-transform: uppercase; }
+      .whitespace-nowrap { white-space: nowrap; } .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .tabular-nums { font-variant-numeric: tabular-nums; } .leading-none { line-height: 1; } .leading-normal { line-height: 1.5; }
+      .p-1\\.5 { padding: 6px; } .px-0\\.5 { padding-left: 2px; padding-right: 2px; } .px-2 { padding-left: 8px; padding-right: 8px; }
+      .px-2\\.5 { padding-left: 10px; padding-right: 10px; } .px-3 { padding-left: 12px; padding-right: 12px; } .py-1 { padding-top: 4px; padding-bottom: 4px; }
+      .mb-1 { margin-bottom: 4px; } .ml-1 { margin-left: 4px; } .gap-1\\.5 { gap: 6px; } .gap-2 { gap: 8px; } .gap-4 { gap: 16px; }
+      .text-xs { font-size: 12px; } .text-sm { font-size: 14px; } .text-base { font-size: 16px; }
+      .tracking-wide { letter-spacing: 0.025em; } .tracking-wider { letter-spacing: 0.05em; }
+    `;
+
+    const fullDoc = `<!doctype html><html><head><meta charset="utf-8"><title>${escHtml(docTitle || "Invoice")}</title><style>${printCss}</style></head><body><div class="print-root">${invoiceHtml}</div></body></html>`;
+
+    let iframe = document.getElementById("ubitMobilePrintFrame");
+    if (iframe) iframe.remove();
+    iframe = document.createElement("iframe");
+    iframe.id = "ubitMobilePrintFrame";
+    iframe.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0;pointer-events:none;";
+    document.body.appendChild(iframe);
+    const doc = iframe.contentWindow.document;
+    doc.open();
+    doc.write(fullDoc);
+    doc.close();
+    setTimeout(() => {
+      try {
+        iframe.contentWindow.focus();
+        iframe.contentWindow.print();
+      } catch (e) {
+        window.print();
+      }
+    }, 180);
+  }
+
+  window.UbitMobileInvoice = {
+    getTemplates: () => TEMPLATES.slice(),
+    renderInvoiceHtml,
+    printInvoiceHtml,
+    amountToWordsIndian,
+    vnodeToHtml
+  };
+})(window);
