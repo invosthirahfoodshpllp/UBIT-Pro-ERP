@@ -203,7 +203,7 @@
       });
     }) : [
       {
-        name: t.category || t.notes || (docMeta.title + " Entry"),
+        name: (t.category || docMeta.title + " Entry") + ((t.description || t.notes || t.reason) && !String(t.category || "").includes(String(t.description || t.notes || t.reason)) ? " — " + String(t.description || t.notes || t.reason) : ""),
         hsn: "-",
         qty: 1,
         unit: "",
@@ -489,7 +489,13 @@
       showAck
     );
 
-    const html = vnodeToHtml(vnode, false);
+    let html = vnodeToHtml(vnode, false);
+    if (_tl.includes("expense")) {
+      const _expDesc = String((txn && (txn.description || txn.notes || txn.reason)) || "").trim();
+      if (_expDesc) {
+        html += `<div style="margin-top:8px;padding:8px 12px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;font-size:11px;color:#1e293b;text-align:right;"><span style="font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:0.4px;margin-right:6px;">Description:</span><span>${escHtml(_expDesc)}</span></div>`;
+      }
+    }
     return {
       html,
       templateId: tplId,

@@ -334,6 +334,20 @@
     return m ? m[1] : '';
   }
 
+  function getNextPartyCode() {
+    const parties = (state.company && Array.isArray(state.company.parties)) ? state.company.parties : [];
+    const used = new Set();
+    parties.forEach(p => {
+      if (!p || p.isDeleted) return;
+      const c = getPartyCode(p);
+      const n = parseInt(c, 10);
+      if (!isNaN(n) && n > 0) used.add(n);
+    });
+    let next = 1;
+    while (used.has(next)) next++;
+    return String(next).padStart(3, '0');
+  }
+
   function getPartyBalance(p) {
     if (!p) return 0;
     const raw = toNum(p.currentBalance ?? p.balance ?? p.openingBalance ?? 0);
@@ -984,6 +998,10 @@
   function switchTab(tab, skipPush) {
     if (!skipPush && state.tab && state.tab !== tab) {
       pushNavHistory({ tab: state.tab, homeSubTab: state.homeSubTab });
+    }
+    if (state.tab !== tab) {
+      state.searchQuery = '';
+      state.partySearchQuery = '';
     }
     state.tab = tab;
     document.querySelectorAll('.m-nav-item').forEach(btn => {
@@ -2934,7 +2952,7 @@
         <div class="m-web-grid-2" style="margin-bottom:8px;">
           <div>
             <label class="m-web-label">Party Code</label>
-            <input type="text" id="mQpCode" class="m-web-input" placeholder="" />
+            <input type="text" id="mQpCode" class="m-web-input" value="${esc(getNextPartyCode())}" placeholder="" />
           </div>
           <div>
             <label class="m-web-label">Phone</label>
@@ -2966,7 +2984,7 @@
     if (!c) return;
     if (!Array.isArray(c.parties)) c.parties = [];
     const name = document.getElementById('mQpName').value.trim();
-    const code = document.getElementById('mQpCode').value.trim();
+    const code = document.getElementById('mQpCode').value.trim() || getNextPartyCode();
     const phone = document.getElementById('mQpPhone').value.trim();
     const gstin = document.getElementById('mQpGstin').value.trim();
     const type = document.getElementById('mQpType').value;
@@ -3365,6 +3383,9 @@
     await saveCompanyToCloud(`${existingRec ? 'Updated' : 'Created'} ${txnType} ${docNo}`);
     closeFullModal();
     showToast(`${txnType} ${docNo} ${existingRec ? 'updated' : 'saved'} & synced`);
+    if (!existingRec && rec && rec.id) {
+      setTimeout(() => { try { printTxn(rec.id, txnType); } catch (_e) {} }, 60);
+    }
   }
 
   function openPartyForm(partyId) {
@@ -3373,7 +3394,7 @@
       <form onsubmit="UbitMobile.submitPartyForm(event, '${esc(partyId || '')}')">
         <div class="m-card">
           <label class="m-label">Party / Shop Code</label>
-          <input type="text" id="mPartyCode" class="m-input" value="${esc(p ? getPartyCode(p) : '')}" placeholder="e.g. 001" />
+          <input type="text" id="mPartyCode" class="m-input" value="${esc(p ? getPartyCode(p) : getNextPartyCode())}" placeholder="" />
           <label class="m-label">Party Name *</label>
           <input type="text" id="mPartyName" class="m-input" value="${esc(p ? p.name : '')}" required />
           <label class="m-label">Phone</label>
@@ -3409,7 +3430,7 @@
     e.preventDefault();
     const c = state.company;
     if (!Array.isArray(c.parties)) c.parties = [];
-    const code = (document.getElementById('mPartyCode')?.value || '').trim();
+    const code = (document.getElementById('mPartyCode')?.value || '').trim() || (!partyId ? getNextPartyCode() : '');
     const name = document.getElementById('mPartyName').value.trim();
     const phone = document.getElementById('mPartyPhone').value.trim();
     const gstin = document.getElementById('mPartyGstin').value.trim();
@@ -4156,6 +4177,54 @@
       const sum = list.reduce((s, t) => s + toNum(t.grandTotal ?? t.totalAmount ?? t.amount ?? 0), 0);
       rows = list.map(t => ({ Date: fmtDate(t.date), Type: 'Sale', Ref: t.invoiceNo || t.invoiceNumber || t.number || t.id || '-', Party: t.partyName || 'Walk-in', Amount: toNum(t.grandTotal ?? t.totalAmount ?? t.amount ?? 0), Extra: t.paymentMode || '' }));
       bodyHtml = `<div class="m-card" style="display:flex;justify-content:space-between;align-items:center;"><span>Total Sales (${list.length})</span><b style="color:${getTxnTitleColor('Sale')};">${fmtMoney(sum)}</b></div>` + (list.slice(0, 150).map(t => `<div class="m-txn-card" style="cursor:pointer;" onclick="UbitMobile.editTxn('${esc(t.id)}','${esc(t._type)}')"><div class="m-txn-top"><b>${esc(t.partyName || 'Walk-in')}</b><b>${fmtMoney(t.grandTotal ?? t.totalAmount ?? t.amount ?? 0)}</b></div><div style="font-size:11px;color:#667085;"><span style="color:${getTxnTitleColor('Sale')};font-weight:700;">SALE</span> • #${esc(t.invoiceNo || t.invoiceNumber || t.number || t.id)} • ${fmtDate(t.date)}</div></div>`).join('') || '<div class="m-card">No sales recorded in this period.</div>');
+    } else if (reportName === 'Bill Wise Profit') {
+      const list = txns.filter(t => (t._type === 'Sale' || t._type === 'Sale Invoice') && matchQ(`${t.partyName || ''} ${t.invoiceNo || t.invoiceNumber || t.number || t.id || ''}`));
+      let totProfit = 0;
+      rows = list.map(t => {
+        const saleVal = toNum(t.grandTotal ?? t.totalAmount ?? t.amount ?? 0);
+        const profit = saleVal - (saleVal * 0.78);
+        totProfit += profit;
+        return { Date: fmtDate(t.date), Type: 'Sale Invoice', Ref: t.invoiceNo || t.invoiceNumber || t.number || t.id || '-', Party: t.partyName || 'Cash Customer', Amount: Number(profit.toFixed(2)), Extra: 'Profit' };
+      });
+      bodyHtml = `<div class="m-card" style="display:flex;justify-content:space-between;align-items:center;"><span>Total Profit (${list.length} invoices)</span><b style="color:${totProfit >= 0 ? '#039855' : '#d92d20'};">${fmtMoney(totProfit)}</b></div>` + (list.map((t, idx) => {
+        const profit = rows[idx].Amount;
+        return `<div class="m-txn-card" style="cursor:pointer;" onclick="UbitMobile.editTxn('${esc(t.id)}','${esc(t._type)}')"><div class="m-txn-top"><b>#${esc(t.invoiceNo || t.invoiceNumber || t.number || t.id)}</b><b style="color:${profit >= 0 ? '#039855' : '#d92d20'};">${fmtMoney(profit)}</b></div><div style="font-size:11px;color:#667085;">${esc(t.partyName || 'Cash Customer')} • ${fmtDate(t.date)}</div></div>`;
+      }).join('') || '<div class="m-card">No sales invoices in this period.</div>');
+    } else if (reportName === 'Sale Aging Report' || reportName === 'Purchase Aging Report') {
+      const isSaleAging = reportName === 'Sale Aging Report';
+      const docs = txns.filter(t => isSaleAging ? (t._type === 'Sale' || t._type === 'Sale Invoice') : t._type === 'Purchase');
+      const nowMs = Date.now();
+      const byParty = {};
+      docs.forEach(d => {
+        const grand = toNum(d.grandTotal ?? d.totalAmount ?? d.amount ?? 0);
+        const settled = toNum(isSaleAging ? (d.receivedAmount || d.paidAmount || 0) : (d.paidAmount || 0));
+        const bal = d.balanceDue !== undefined ? toNum(d.balanceDue) : Math.max(0, grand - settled);
+        if (bal <= 0.001) return;
+        const pName = String(d.partyName || d.supplierName || (isSaleAging ? 'Walk-in' : 'Supplier'));
+        if (!matchQ(`${pName} ${d.invoiceNo || d.billNo || ''}`)) return;
+        const key = pName.toLowerCase();
+        if (!byParty[key]) byParty[key] = { name: pName, b30: 0, b60: 0, b90: 0, b90p: 0, tot: 0 };
+        const ageDays = d.date ? Math.max(0, Math.floor((nowMs - parseMobileDate(d.date).getTime()) / 86400000)) : 0;
+        if (ageDays <= 30) byParty[key].b30 += bal;
+        else if (ageDays <= 60) byParty[key].b60 += bal;
+        else if (ageDays <= 90) byParty[key].b90 += bal;
+        else byParty[key].b90p += bal;
+        byParty[key].tot += bal;
+      });
+      const agList = Object.values(byParty).sort((a, b) => b.tot - a.tot);
+      const totBal = agList.reduce((s, a) => s + a.tot, 0);
+      rows = agList.map(a => ({ Date: state.reportFilterPreset, Type: isSaleAging ? 'Sale Aging' : 'Purchase Aging', Ref: `0-30:${a.b30.toFixed(0)} | 31+:${(a.b60+a.b90+a.b90p).toFixed(0)}`, Party: a.name, Amount: Number(a.tot.toFixed(2)), Extra: `90+:${a.b90p.toFixed(0)}` }));
+      bodyHtml = `<div class="m-card" style="display:flex;justify-content:space-between;align-items:center;"><span>Total Outstanding (${agList.length})</span><b style="color:${isSaleAging ? '#039855' : '#d92d20'};">${fmtMoney(totBal)}</b></div>` + (agList.map(a => `<div class="m-txn-card"><div class="m-txn-top"><b>${esc(a.name)}</b><b>${fmtMoney(a.tot)}</b></div><div style="font-size:11px;color:#667085;">0-30d: ${fmtMoney(a.b30)} • 31-60d: ${fmtMoney(a.b60)} • 61-90d: ${fmtMoney(a.b90)} • 90+d: ${fmtMoney(a.b90p)}</div></div>`).join('') || `<div class="m-card">No outstanding ${isSaleAging ? 'sales invoices' : 'purchases'} in this period.</div>`);
+    } else if (reportName === 'GSTR-1' || reportName === 'Sale Summary By HSN' || reportName === 'TCS Receivable') {
+      const list = txns.filter(t => (t._type === 'Sale' || t._type === 'Sale Invoice') && matchQ(`${t.partyName || ''} ${t.invoiceNo || t.invoiceNumber || t.number || t.id || ''} ${t.partyGstin || ''}`));
+      const sum = list.reduce((s, t) => s + toNum(t.grandTotal ?? t.totalAmount ?? t.amount ?? 0), 0);
+      rows = list.map(t => ({ Date: fmtDate(t.date), Type: 'Sale', Ref: t.invoiceNo || t.invoiceNumber || t.number || t.id || '-', Party: t.partyName || 'Walk-in', Amount: toNum(t.grandTotal ?? t.totalAmount ?? t.amount ?? 0), Extra: t.partyGstin || '' }));
+      bodyHtml = `<div class="m-card" style="display:flex;justify-content:space-between;align-items:center;"><span>Total Sales (${list.length})</span><b style="color:${getTxnTitleColor('Sale')};">${fmtMoney(sum)}</b></div>` + (list.map(t => `<div class="m-txn-card" style="cursor:pointer;" onclick="UbitMobile.editTxn('${esc(t.id)}','${esc(t._type)}')"><div class="m-txn-top"><b>${esc(t.partyName || 'Walk-in')}</b><b>${fmtMoney(t.grandTotal ?? t.totalAmount ?? t.amount ?? 0)}</b></div><div style="font-size:11px;color:#667085;"><span style="color:${getTxnTitleColor('Sale')};font-weight:700;">SALE</span> • #${esc(t.invoiceNo || t.invoiceNumber || t.number || t.id)} • ${fmtDate(t.date)}</div></div>`).join('') || '<div class="m-card">No sales invoices in this period.</div>');
+    } else if (reportName === 'GSTR-2') {
+      const list = txns.filter(t => t._type === 'Purchase' && matchQ(`${t.partyName || ''} ${t.billNo || t.invoiceNo || t.number || t.id || ''} ${t.partyGstin || ''}`));
+      const sum = list.reduce((s, t) => s + toNum(t.grandTotal ?? t.totalAmount ?? t.amount ?? 0), 0);
+      rows = list.map(t => ({ Date: fmtDate(t.date), Type: 'Purchase', Ref: t.billNo || t.invoiceNo || t.number || t.id || '-', Party: t.partyName || 'Supplier', Amount: toNum(t.grandTotal ?? t.totalAmount ?? t.amount ?? 0), Extra: t.partyGstin || '' }));
+      bodyHtml = `<div class="m-card" style="display:flex;justify-content:space-between;align-items:center;"><span>Total Purchases (${list.length})</span><b style="color:${getTxnTitleColor('Purchase')};">${fmtMoney(sum)}</b></div>` + (list.map(t => `<div class="m-txn-card" style="cursor:pointer;" onclick="UbitMobile.editTxn('${esc(t.id)}','Purchase')"><div class="m-txn-top"><b>${esc(t.partyName || 'Supplier')}</b><b>${fmtMoney(t.grandTotal ?? t.totalAmount ?? t.amount ?? 0)}</b></div><div style="font-size:11px;color:#667085;"><span style="color:${getTxnTitleColor('Purchase')};font-weight:700;">PURCHASE</span> • #${esc(t.billNo || t.invoiceNo || t.number || t.id)} • ${fmtDate(t.date)}</div></div>`).join('') || '<div class="m-card">No purchases in this period.</div>');
     } else if (reportName === 'Purchase Report') {
       const list = txns.filter(t => t._type === 'Purchase' && matchQ(`${t.partyName || ''} ${t.billNo || t.invoiceNo || t.number || t.id || ''} ${t.grandTotal ?? t.totalAmount ?? t.amount ?? ''} ${t.paymentMode || ''}`));
       const sum = list.reduce((s, t) => s + toNum(t.grandTotal ?? t.totalAmount ?? t.amount ?? 0), 0);
@@ -4200,47 +4269,69 @@
     const pdfEsc = (s) => String(s == null ? '' : s).replace(/[^\x20-\x7E]/g, ' ').replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
     const c = state.company || {};
     const compName = c.name || c.businessName || (c.meta && c.meta.name) || 'UBIT Pro ERP';
-    const ops = [];
-    const txt = (font, size, x, y, str, rgb) => {
-      ops.push(`${rgb || '0.06 0.09 0.16'} rg BT /${font} ${size} Tf ${x.toFixed(2)} ${y.toFixed(2)} Td (${pdfEsc(str)}) Tj ET`);
-    };
-    const rectFill = (x, y, w, h, rgb) => ops.push(`${rgb} rg ${x.toFixed(2)} ${y.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re f`);
-    const lineH = (x1, x2, y, rgb, lw) => ops.push(`${lw || 0.6} w ${rgb || '0.85 0.88 0.91'} RG ${x1.toFixed(2)} ${y.toFixed(2)} m ${x2.toFixed(2)} ${y.toFixed(2)} l S`);
+    const isProfitReport = String(title || '').toLowerCase().includes('bill wise profit');
+    const amtHeader = isProfitReport ? 'PROFIT (RS)' : 'AMOUNT (RS)';
+    const rowsPerPage = 42;
+    const totalPages = Math.max(1, Math.ceil(rows.length / rowsPerPage));
+    const pageStreams = [];
 
-    rectFill(28, 788, 539.28, 25.89, '0.06 0.09 0.16');
-    txt('F2', 11, 38, 797, title.toUpperCase(), '1 1 1');
-    txt('F1', 8.5, 38, 770, `${compName}  |  Filter: ${state.reportFilterPreset}  |  Rows: ${rows.length}`, '0.28 0.33 0.41');
-    rectFill(28, 742, 539.28, 18, '0.93 0.95 0.97');
-    txt('F2', 8, 36, 748, 'DATE', '0.06 0.09 0.16');
-    txt('F2', 8, 105, 748, 'TYPE', '0.06 0.09 0.16');
-    txt('F2', 8, 185, 748, 'REF', '0.06 0.09 0.16');
-    txt('F2', 8, 280, 748, 'PARTY / DETAIL', '0.06 0.09 0.16');
-    txt('F2', 8, 495, 748, 'AMOUNT (RS)', '0.06 0.09 0.16');
+    for (let p = 0; p < totalPages; p++) {
+      const ops = [];
+      const txt = (font, size, x, y, str, rgb) => {
+        ops.push(`${rgb || '0.06 0.09 0.16'} rg BT /${font} ${size} Tf ${x.toFixed(2)} ${y.toFixed(2)} Td (${pdfEsc(str)}) Tj ET`);
+      };
+      const rectFill = (x, y, w, h, rgb) => ops.push(`${rgb} rg ${x.toFixed(2)} ${y.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re f`);
+      const lineH = (x1, x2, y, rgb, lw) => ops.push(`${lw || 0.6} w ${rgb || '0.85 0.88 0.91'} RG ${x1.toFixed(2)} ${y.toFixed(2)} m ${x2.toFixed(2)} ${y.toFixed(2)} l S`);
 
-    let y = 726;
-    const maxRows = Math.min(rows.length, 40);
-    for (let i = 0; i < maxRows; i++) {
-      const r = rows[i];
-      txt('F1', 7.5, 36, y, String(r.Date || '-').slice(0, 12));
-      txt('F1', 7.5, 105, y, String(r.Type || '').slice(0, 15));
-      txt('F1', 7.5, 185, y, String(r.Ref || '-').slice(0, 18));
-      txt('F1', 7.5, 280, y, String(r.Party || '').slice(0, 38));
-      txt('F2', 7.5, 495, y, toNum(r.Amount).toFixed(2));
-      lineH(28, 567, y - 4, '0.91 0.93 0.95', 0.4);
-      y -= 16;
+      rectFill(28, 788, 539.28, 25.89, '0.06 0.09 0.16');
+      txt('F2', 11, 38, 797, String(title || 'REPORT').toUpperCase(), '1 1 1');
+      txt('F1', 8.5, 38, 770, `${compName}  |  Filter: ${state.reportFilterPreset}  |  Rows: ${rows.length}  |  Page ${p + 1} of ${totalPages}`, '0.28 0.33 0.41');
+      rectFill(28, 742, 539.28, 18, '0.93 0.95 0.97');
+      txt('F2', 8, 36, 748, 'DATE', '0.06 0.09 0.16');
+      txt('F2', 8, 105, 748, 'TYPE', '0.06 0.09 0.16');
+      txt('F2', 8, 185, 748, 'REF', '0.06 0.09 0.16');
+      txt('F2', 8, 280, 748, 'PARTY / DETAIL', '0.06 0.09 0.16');
+      txt('F2', 8, 495, 748, amtHeader, '0.06 0.09 0.16');
+
+      let y = 726;
+      const start = p * rowsPerPage;
+      const end = Math.min(rows.length, start + rowsPerPage);
+      for (let i = start; i < end; i++) {
+        const r = rows[i];
+        txt('F1', 7.5, 36, y, String(r.Date || '-').slice(0, 12));
+        txt('F1', 7.5, 105, y, String(r.Type || '').slice(0, 15));
+        txt('F1', 7.5, 185, y, String(r.Ref || '-').slice(0, 18));
+        txt('F1', 7.5, 280, y, String(r.Party || '').slice(0, 38));
+        txt('F2', 7.5, 495, y, toNum(r.Amount).toFixed(2));
+        lineH(28, 567, y - 4, '0.91 0.93 0.95', 0.4);
+        y -= 16;
+      }
+      if (p === totalPages - 1) {
+        const total = rows.reduce((s, r) => s + toNum(r.Amount), 0);
+        txt('F2', 9, 36, Math.max(36, y - 8), `${isProfitReport ? 'TOTAL PROFIT' : 'TOTAL'} (${rows.length} rows): Rs. ${total.toFixed(2)}`, '0.06 0.09 0.16');
+      }
+      pageStreams.push(ops.join('\n'));
     }
-    const total = rows.reduce((s, r) => s + toNum(r.Amount), 0);
-    txt('F2', 9, 36, Math.max(40, y - 8), `TOTAL (${rows.length} rows): Rs. ${total.toFixed(2)}`, '0.06 0.09 0.16');
 
-    const stream = ops.join('\n');
+    // Object layout: 1=Catalog, 2=Pages, 3=F1, 4=F2, then per page (pageObj, contentObj)
+    const pageRefs = [];
     const objs = [
       '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n',
-      '2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n',
-      '3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >> endobj\n',
-      '4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n',
-      '5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >> endobj\n',
-      `6 0 obj << /Length ${stream.length} >> stream\n${stream}\nendstream endobj\n`
+      '', // placeholder for obj 2 (Pages)
+      '3 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n',
+      '4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >> endobj\n'
     ];
+    let nextId = 5;
+    for (let p = 0; p < pageStreams.length; p++) {
+      const pageId = nextId++;
+      const contentId = nextId++;
+      pageRefs.push(`${pageId} 0 R`);
+      const st = pageStreams[p];
+      objs.push(`${pageId} 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentId} 0 R >> endobj\n`);
+      objs.push(`${contentId} 0 obj << /Length ${st.length} >> stream\n${st}\nendstream endobj\n`);
+    }
+    objs[1] = `2 0 obj << /Type /Pages /Kids [${pageRefs.join(' ')}] /Count ${pageRefs.length} >> endobj\n`;
+
     let pdf = '%PDF-1.4\n';
     const offsets = [0];
     objs.forEach(o => { offsets.push(pdf.length); pdf += o; });
@@ -4288,7 +4379,7 @@
     const title = state.lastReportTitle || state.activeReportName || 'Report';
     const rows = state.lastReportRows || [];
     const csvEsc = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
-    const header = ['Date', 'Type', 'Ref', 'Party / Detail', 'Amount', 'Extra'].map(csvEsc).join(',');
+    const header = ['Date', 'Type', 'Ref', 'Party / Detail', String(title || '').toLowerCase().includes('bill wise profit') ? 'Profit' : 'Amount', 'Extra'].map(csvEsc).join(',');
     const lines = rows.map(r => [r.Date, r.Type, r.Ref, r.Party, toNum(r.Amount).toFixed(2), r.Extra].map(csvEsc).join(','));
     const csv = '\uFEFF' + [header, ...lines].join('\r\n');
     const filename = `${String(title).replace(/[^a-zA-Z0-9_-]+/g, '_')}.csv`;
@@ -6417,6 +6508,10 @@
         const nextIdx = dx < 0 ? curIdx + 1 : curIdx - 1;
         if (nextIdx < 0 || nextIdx >= swipeOrder.length) return;
         const target = swipeOrder[nextIdx];
+        state.searchQuery = '';
+        state.partySearchQuery = '';
+        const _sInputs = document.querySelectorAll('.m-search-input, #mSearchInput');
+        _sInputs.forEach(el => { if (el && 'value' in el) el.value = ''; });
         if (target.tab === 'home' && target.homeSubTab) {
           pushNavHistory({ tab: state.tab, homeSubTab: state.homeSubTab });
           state.homeSubTab = target.homeSubTab;
@@ -6473,7 +6568,11 @@
     enterDemoMode,
     handleBack,
     setHomeSubTab: (sub) => {
-      if (state.homeSubTab !== sub) pushNavHistory({ tab: state.tab, homeSubTab: state.homeSubTab });
+      if (state.homeSubTab !== sub) {
+        pushNavHistory({ tab: state.tab, homeSubTab: state.homeSubTab });
+        state.searchQuery = '';
+        state.partySearchQuery = '';
+      }
       state.homeSubTab = sub;
       renderCurrentTab();
     },
