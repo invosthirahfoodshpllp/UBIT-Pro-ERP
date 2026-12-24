@@ -1094,19 +1094,59 @@ function renderUbitThermalDesign(templateId, invoice, company, bankAccount, qrUr
 // Canonical Standard Invoice Engine (gst_template_1 .. gst_template_6)
 // ---------------------------------------------------------------------------
 
+function getFixedInvoiceDesign(comp) {
+  const c = comp || {};
+  const meta = c.meta || c;
+  const cid = c.id || meta.id || (typeof window !== "undefined" && window.__ubitActiveCompanyId) || "";
+  let stored = null;
+  try {
+    if (cid && typeof localStorage !== "undefined") {
+      const raw = localStorage.getItem("ubit_company_invoice_design_" + cid);
+      if (raw) stored = JSON.parse(raw);
+    }
+  } catch (_e) {}
+  return {
+    templateId: (stored && stored.templateId) || meta.templateId || meta.invoiceTemplate || c.templateId || c.invoiceTemplate || "gst_template_1",
+    paperSize: (stored && stored.paperSize) || meta.paperSize || c.paperSize || "A4",
+    orientation: (stored && stored.orientation) || meta.orientation || c.orientation || "portrait",
+    printType: (stored && stored.printType) || meta.printType || c.printType || "standard",
+    customThermalWidth: (stored && stored.customThermalWidth) || meta.customThermalWidth || c.customThermalWidth || 80,
+    hideEWayBill: (stored && typeof stored.hideEWayBill === "boolean") ? stored.hideEWayBill : Boolean(meta.hideEWayBill || c.hideEWayBill),
+    hideEInvoice: (stored && typeof stored.hideEInvoice === "boolean") ? stored.hideEInvoice : Boolean(meta.hideEInvoice || c.hideEInvoice),
+    hideVehicleNo: (stored && typeof stored.hideVehicleNo === "boolean") ? stored.hideVehicleNo : Boolean(meta.hideVehicleNo || c.hideVehicleNo),
+    showAcknowledgement: (stored && typeof stored.showAcknowledgement === "boolean") ? stored.showAcknowledgement : (meta.showAcknowledgement !== false && meta.showAckSlip !== false),
+    hideAckSales: (stored && typeof stored.hideAckSales === "boolean") ? stored.hideAckSales : Boolean(meta.hideAckSales),
+    hideAckSaleOrder: (stored && typeof stored.hideAckSaleOrder === "boolean") ? stored.hideAckSaleOrder : Boolean(meta.hideAckSaleOrder),
+    hideAckCreditNote: (stored && typeof stored.hideAckCreditNote === "boolean") ? stored.hideAckCreditNote : Boolean(meta.hideAckCreditNote),
+    hideAckDeliveryChallan: (stored && typeof stored.hideAckDeliveryChallan === "boolean") ? stored.hideAckDeliveryChallan : Boolean(meta.hideAckDeliveryChallan),
+    hideAckDebitNote: (stored && typeof stored.hideAckDebitNote === "boolean") ? stored.hideAckDebitNote : Boolean(meta.hideAckDebitNote),
+    hiddenColumns: (stored && stored.hiddenColumns) || meta.hiddenColumns || c.hiddenColumns || null
+  };
+}
+
 function renderUbitUnifiedDesign(templateId, invoice, company, bankAccount, qrUrl, n, vr, isSaleDoc, isSaleOrderDoc, showAck) {
-  const tpl = templateId || "gst_template_1";
   const inv = invoice || {};
   const comp = company || {};
+  const isDesignerPreview = Boolean(comp._isDesignerPreview);
+  const fixedDesign = isDesignerPreview ? null : getFixedInvoiceDesign(comp);
+  const tpl = isDesignerPreview
+    ? (templateId || "gst_template_1")
+    : ((fixedDesign && fixedDesign.templateId) || templateId || "gst_template_1");
 
   // Route thermal designs cleanly if invoked via unified dispatcher
-  const rawPaperSize = comp.paperSize || inv.paperSize || (comp.meta && comp.meta.paperSize) || (typeof window !== "undefined" && window.__ubitActivePaperSize) || "A4";
-  if (String(tpl).startsWith("thermal_") || String(comp.printType || "").toLowerCase() === "thermal" || /Thermal|58mm|80mm|110mm|Custom Size/i.test(String(rawPaperSize))) {
+  const rawPaperSize = isDesignerPreview
+    ? (comp.paperSize || inv.paperSize || (comp.meta && comp.meta.paperSize) || (typeof window !== "undefined" && window.__ubitActivePaperSize) || "A4")
+    : ((fixedDesign && fixedDesign.paperSize) || comp.paperSize || inv.paperSize || "A4");
+  const effectivePrintType = isDesignerPreview ? comp.printType : ((fixedDesign && fixedDesign.printType) || comp.printType);
+  if (String(tpl).startsWith("thermal_") || String(effectivePrintType || "").toLowerCase() === "thermal" || /Thermal|58mm|80mm|110mm|Custom Size/i.test(String(rawPaperSize))) {
     return renderUbitThermalDesign(tpl, invoice, company, bankAccount, qrUrl, n, vr, isSaleDoc, isSaleOrderDoc, showAck);
   }
 
-  const orientation = (comp.orientation === "landscape" || comp.isLandscape === true || inv.orientation === "landscape") ? "landscape" : "portrait";
-  const spec = getUbitPaperSpec(rawPaperSize, orientation, comp.customThermalWidth);
+  const effectiveOrientation = isDesignerPreview
+    ? (comp.orientation === "landscape" || comp.isLandscape === true || inv.orientation === "landscape")
+    : (((fixedDesign && fixedDesign.orientation) || comp.orientation) === "landscape" || comp.isLandscape === true);
+  const orientation = effectiveOrientation ? "landscape" : "portrait";
+  const spec = getUbitPaperSpec(rawPaperSize, orientation, (fixedDesign && fixedDesign.customThermalWidth) || comp.customThermalWidth);
   const rawInvColor = "#10263c";
   const pal = resolveUbitThemePalette(rawInvColor);
   const hasCustomInvText = false;
@@ -1135,9 +1175,9 @@ function renderUbitUnifiedDesign(templateId, invoice, company, bankAccount, qrUr
     "TAX INVOICE"
   );
 
-  const hideEInvoice = Boolean(comp.hideEInvoice || inv.hideEInvoice);
-  const hideEWayBill = Boolean(comp.hideEWayBill || inv.hideEWayBill);
-  const hideVehicleNo = Boolean(comp.hideVehicleNo || inv.hideVehicleNo);
+  const hideEInvoice = isDesignerPreview ? Boolean(comp.hideEInvoice || inv.hideEInvoice) : Boolean(fixedDesign ? fixedDesign.hideEInvoice : (comp.hideEInvoice || inv.hideEInvoice));
+  const hideEWayBill = isDesignerPreview ? Boolean(comp.hideEWayBill || inv.hideEWayBill) : Boolean(fixedDesign ? fixedDesign.hideEWayBill : (comp.hideEWayBill || inv.hideEWayBill));
+  const hideVehicleNo = isDesignerPreview ? Boolean(comp.hideVehicleNo || inv.hideVehicleNo) : Boolean(fixedDesign ? fixedDesign.hideVehicleNo : (comp.hideVehicleNo || inv.hideVehicleNo));
 
   const invoiceNo = inv.invoiceNo || inv.orderNo || inv.noteNo || inv.billNo || inv.challanNo || "NT/26-27/4610";
   const invDate = formatUbitDateValue(inv.date || "27-10-2026", vr);
@@ -2615,6 +2655,7 @@ if (typeof window !== "undefined") {
   window.renderUbitUnifiedDesign = renderUbitUnifiedDesign;
   window.__ubitRenderThermalDesign = renderUbitThermalDesign;
   window.__ubitGetPaperSpec = getUbitPaperSpec;
+  window.__ubitGetFixedInvoiceDesign = getFixedInvoiceDesign;
   window.__ubitResolveInvoicePalette = resolveUbitThemePalette;
   window.__ubitRenderTopActionBar = renderUbitTopActionBar;
   window.__ubitRenderDocTopBar = renderUbitDocTopBar;

@@ -6701,10 +6701,11 @@ window.__erpBatchExport = async function(type, title, items, company) {
       : null;
 
     let pdfWidth, pdfHeight, targetWidth, pdf, evenMarginMm = 6;
+    const previewDataW = Number(previewPage && previewPage.getAttribute && previewPage.getAttribute('data-content-width')) || 0;
     if (paperSpec) {
       pdfWidth = paperSpec.pageWidthMm;
       pdfHeight = paperSpec.pageHeightMm;
-      targetWidth = paperSpec.isThermal ? paperSpec.contentWidthPx : (paperSpec.baseWidthPx || (isLandscape ? 1040 : 760));
+      targetWidth = previewDataW || (paperSpec.isThermal ? paperSpec.contentWidthPx : (paperSpec.baseWidthPx || (isLandscape ? 1040 : 760)));
       evenMarginMm = (paperSpec.marginMm && paperSpec.marginMm.left) ? paperSpec.marginMm.left : 6;
       if (!paperSpec.isThermal) {
         const fmt = paperSpec.family === 'LETTER' ? 'letter' : (paperSpec.family === 'LEGAL' ? 'legal' : paperSpec.family.toLowerCase());
@@ -6719,7 +6720,7 @@ window.__erpBatchExport = async function(type, title, items, company) {
       const isLetter = upper.includes('LETTER');
       const pdfFormat = isA3 ? 'a3' : (isLegal ? 'legal' : (isA6 ? 'a6' : (isA5 ? 'a5' : (isLetter ? 'letter' : 'a4'))));
       pdf = new PDFClass(isLandscape ? 'l' : 'p', 'mm', pdfFormat);
-      targetWidth = isLandscape ? 1040 : 760;
+      targetWidth = previewDataW || (isLandscape ? 1040 : 760);
       if (isA3) { pdfWidth = isLandscape ? 420 : 297; pdfHeight = isLandscape ? 297 : 420; evenMarginMm = 8; }
       else if (isLegal) { pdfWidth = isLandscape ? 355.6 : 215.9; pdfHeight = isLandscape ? 215.9 : 355.6; evenMarginMm = 6; }
       else if (isA6) { pdfWidth = isLandscape ? 148 : 105; pdfHeight = isLandscape ? 105 : 148; evenMarginMm = 4; }

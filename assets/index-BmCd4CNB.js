@@ -4737,6 +4737,7 @@ n.jsxs("div",{className:"pt-2 border-t border-slate-100 flex flex-wrap gap-2.5",
     hideAckCreditNote: !!hideAckCreditNote,
     hideAckDeliveryChallan: !!hideAckDeliveryChallan,
     hideAckDebitNote: !!hideAckDebitNote,
+    _isDesignerPreview: true,
     qrComponent: Mw
   };
   const dummyBank = ((e && e.bankAccounts && (e.bankAccounts.find(bk => bk.isDefault) || e.bankAccounts[0])) || {

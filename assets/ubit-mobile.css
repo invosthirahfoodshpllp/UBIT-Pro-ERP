@@ -1867,7 +1867,15 @@ body.m-modal-open .m-content {
   border-color: #10263c;
   color: #fff;
 }
+.m-inv-fullscreen-wrap {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 82px);
+  min-height: 460px;
+}
 .m-inv-preview-viewport {
+  flex: 1 1 auto;
+  min-height: 0;
   width: 100%;
   background: #e2e8f0;
   border: 1px solid #cbd5e1;
@@ -1879,6 +1887,12 @@ body.m-modal-open .m-content {
   display: flex;
   justify-content: center;
   align-items: flex-start;
+}
+.m-inv-fullscreen-wrap .m-pdf-actions-bar {
+  flex: 0 0 auto;
+  margin-top: 10px;
+  padding-top: 2px;
+  background: #fff;
 }
 .m-inv-preview-sizer {
   position: relative;

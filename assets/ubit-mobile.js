@@ -3690,10 +3690,25 @@
     return { bytes, blob, file, base64, filename, docNo, docTitle };
   }
 
-  async function downloadTxnPdf(id, type) {
+  async function downloadTxnPdf(id, type, overrideDocType) {
     const t = getAllTransactions().find(x => x.id === id && x._type === type);
     if (!t) return;
-    const pdf = buildTransactionPdf(t, type);
+    const renderType = overrideDocType || type;
+    const c = state.company || {};
+    let pdf = null;
+    if (window.UbitMobileInvoice && typeof window.UbitMobileInvoice.renderInvoiceHtml === 'function' && typeof window.UbitMobileInvoice.generateInvoicePdf === 'function' && typeof window.__ubitRenderInvoiceDesign === 'function') {
+      showToast('Preparing exact PDF...');
+      const rendered = window.UbitMobileInvoice.renderInvoiceHtml(t, renderType, c);
+      _lastInvoicePreview = rendered;
+      try {
+        pdf = await window.UbitMobileInvoice.generateInvoicePdf(rendered, renderType);
+      } catch (err) {
+        console.error('[UBIT Mobile] Exact PDF capture failed:', err);
+      }
+    }
+    if (!pdf) {
+      pdf = buildTransactionPdf(t, renderType);
+    }
 
     // Native Android bridge file manager save (when running inside APK)
     if (window.AndroidBridge) {
@@ -3740,19 +3755,19 @@
     const sizer = document.getElementById('mInvPreviewSizer');
     const stage = document.getElementById('mInvPreviewStage');
     if (!vp || !sizer || !stage) return;
-    const targetW = Number(stage.getAttribute('data-paper-w') || 794) || 794;
+    const targetW = Number(stage.getAttribute('data-paper-w') || 760) || 760;
     const availW = Math.max(240, vp.clientWidth - 16);
     const scale = Math.min(1, availW / targetW);
     stage.style.width = targetW + 'px';
     stage.style.transformOrigin = 'top left';
     stage.style.transform = `scale(${scale})`;
     sizer.style.width = Math.round(targetW * scale) + 'px';
-    const naturalH = stage.scrollHeight || stage.offsetHeight || 1123;
+    const naturalH = stage.scrollHeight || stage.offsetHeight || 1075;
     sizer.style.height = Math.ceil(naturalH * scale) + 'px';
   }
 
-  function switchInvoicePreviewTemplate(id, type, tplId, overrideDocType) {
-    printTxn(id, type, tplId, overrideDocType || undefined);
+  function switchInvoicePreviewTemplate(id, type, _tplId, overrideDocType) {
+    printTxn(id, type, undefined, overrideDocType || undefined);
   }
 
   function printCurrentInvoicePreview() {
@@ -3761,7 +3776,8 @@
         _lastInvoicePreview.html,
         _lastInvoicePreview.docTitle,
         _lastInvoicePreview.paperSize,
-        _lastInvoicePreview.orientation
+        _lastInvoicePreview.orientation,
+        _lastInvoicePreview.paperWidthPx
       );
       return;
     }
@@ -3772,38 +3788,31 @@
     }
   }
 
-  function printTxn(id, type, overrideTplId, overrideDocType) {
+  function printTxn(id, type, _ignoredOverrideTplId, overrideDocType) {
     const t = getAllTransactions().find(x => x.id === id && x._type === type);
     if (!t) return;
     const c = state.company || {};
-    const compMeta = c.meta || c;
     const renderType = overrideDocType || type;
     const docTitle = getDocTitleForType(renderType);
-    const activeTpl = overrideTplId || compMeta.templateId || compMeta.invoiceTemplate || c.templateId || c.invoiceTemplate || 'gst_template_1';
-    const templates = (window.UbitMobileInvoice && typeof window.UbitMobileInvoice.getTemplates === 'function')
-      ? window.UbitMobileInvoice.getTemplates()
-      : [];
 
     if (window.UbitMobileInvoice && typeof window.UbitMobileInvoice.renderInvoiceHtml === 'function' && typeof window.__ubitRenderInvoiceDesign === 'function') {
-      const rendered = window.UbitMobileInvoice.renderInvoiceHtml(t, renderType, c, { templateId: activeTpl });
+      const rendered = window.UbitMobileInvoice.renderInvoiceHtml(t, renderType, c);
       _lastInvoicePreview = rendered;
-      const tplTabsHtml = templates.map(tpl => `
-        <button type="button" class="m-inv-tpl-chip ${tpl.id === activeTpl ? 'active' : ''}" onclick="UbitMobile.switchInvoicePreviewTemplate('${esc(t.id)}','${esc(type)}','${esc(tpl.id)}','${esc(overrideDocType || '')}')">${esc(tpl.name.replace('Invoice ', ''))}</button>
-      `).join('');
 
       openFullModal(`${docTitle} — Preview`, `
-        <div class="m-inv-tpl-bar no-print">${tplTabsHtml}</div>
-        <div class="m-inv-preview-viewport" id="mInvPreviewViewport">
-          <div class="m-inv-preview-sizer" id="mInvPreviewSizer">
-            <div class="m-inv-preview-stage m-inv-engine-host" id="mInvPreviewStage" data-paper-w="${rendered.paperWidthPx}">
-              ${rendered.html}
+        <div class="m-inv-fullscreen-wrap">
+          <div class="m-inv-preview-viewport" id="mInvPreviewViewport">
+            <div class="m-inv-preview-sizer" id="mInvPreviewSizer">
+              <div class="m-inv-preview-stage m-inv-engine-host" id="mInvPreviewStage" data-paper-w="${rendered.paperWidthPx}">
+                ${rendered.html}
+              </div>
             </div>
           </div>
-        </div>
-        <div class="m-pdf-actions-bar no-print">
-          <button type="button" class="m-web-btn-cancel" style="flex:1;" onclick="UbitMobile.downloadTxnPdf('${esc(t.id)}','${esc(type)}')">Download PDF</button>
-          <button type="button" class="m-web-btn-cancel" style="flex:1;" onclick="UbitMobile.shareTxn('${esc(t.id)}','${esc(type)}')">Share PDF</button>
-          <button type="button" class="m-web-btn-save" style="flex:1;" onclick="UbitMobile.printCurrentInvoicePreview()">Print</button>
+          <div class="m-pdf-actions-bar no-print">
+            <button type="button" class="m-web-btn-cancel" style="flex:1;" onclick="UbitMobile.downloadTxnPdf('${esc(t.id)}','${esc(type)}','${esc(overrideDocType || '')}')">Download PDF</button>
+            <button type="button" class="m-web-btn-cancel" style="flex:1;" onclick="UbitMobile.shareTxn('${esc(t.id)}','${esc(type)}','${esc(overrideDocType || '')}')">Share PDF</button>
+            <button type="button" class="m-web-btn-save" style="flex:1;" onclick="UbitMobile.printCurrentInvoicePreview()">Print</button>
+          </div>
         </div>
       `);
       requestAnimationFrame(() => {
@@ -3823,11 +3832,11 @@
         </div>
       </div>
       <div class="m-pdf-actions-bar no-print">
-        <button type="button" class="m-web-btn-save" style="flex:1;" onclick="UbitMobile.printTxn('${esc(t.id)}','${esc(type)}')">Retry Preview</button>
+        <button type="button" class="m-web-btn-save" style="flex:1;" onclick="UbitMobile.printTxn('${esc(t.id)}','${esc(type)}','','${esc(overrideDocType || '')}')">Retry Preview</button>
       </div>
     `);
     setTimeout(() => {
-      if (typeof window.__ubitRenderInvoiceDesign === 'function') printTxn(id, type, overrideTplId);
+      if (typeof window.__ubitRenderInvoiceDesign === 'function') printTxn(id, type, undefined, overrideDocType);
     }, 350);
   }
 
@@ -3846,24 +3855,25 @@
     window.location.href = `mailto:?subject=${subj}&body=${msg}`;
   }
 
-  async function shareTxn(id, type) {
+  async function shareTxn(id, type, overrideDocType) {
     const t = getAllTransactions().find(x => x.id === id && x._type === type);
     if (!t) return;
-    const pdf = buildTransactionPdf(t, type);
-    const title = `${type} #${pdf.docNo}`;
+    const renderType = overrideDocType || type;
+    const docNo = String(t.invoiceNo || t.billNo || t.orderNo || t.quotationNo || t.challanNo || t.receiptNo || t.voucherNo || t.noteNo || t.invoiceNumber || t.number || t.id || 'DOC');
+    const title = `${renderType} #${docNo}`;
     const amt = fmtMoney(t.grandTotal ?? t.totalAmount ?? t.amount ?? 0);
-    const text = `${type} #${pdf.docNo} - ${t.partyName || ''} - ${amt}`;
+    const text = `${renderType} #${docNo} - ${t.partyName || ''} - ${amt}`;
 
     const partyMatch = ((state.company && state.company.parties) || []).find(p => p && !p.isDeleted && ((t.partyId && p.id === t.partyId) || (t.partyName && String(p.name || '').trim().toLowerCase() === String(t.partyName || '').trim().toLowerCase())));
     const waPhone = formatWhatsAppPhone(t.partyPhone || (partyMatch && partyMatch.phone) || '');
     const waUrl = `https://wa.me/${waPhone}?text=${encodeURIComponent(text)}`;
 
     openSheet(`
-      <div class="m-sheet-header"><h3>Share ${esc(type)}</h3><button type="button" class="m-act-icon" onclick="UbitMobile.closeSheet()">✕</button></div>
+      <div class="m-sheet-header"><h3>Share ${esc(renderType)}</h3><button type="button" class="m-act-icon" onclick="UbitMobile.closeSheet()">✕</button></div>
       <div class="m-card" style="margin:0;box-shadow:none;border:none;padding:0;">
         <a class="m-menu-row" href="${waUrl}" target="_blank" rel="noopener" style="text-decoration:none;" onclick="UbitMobile.closeSheet()"><span class="m-menu-left">${waPhone ? 'WhatsApp (' + esc(waPhone) + ')' : 'WhatsApp'}</span><span>›</span></a>
         <button type="button" class="m-menu-row" onclick="UbitMobile.closeSheet();UbitMobile.openGmailShare(${JSON.stringify(title).replace(/"/g, '&quot;')},${JSON.stringify(text).replace(/"/g, '&quot;')})"><span class="m-menu-left">Share via Email</span><span>›</span></button>
-        <button type="button" class="m-menu-row" onclick="UbitMobile.closeSheet();UbitMobile.downloadTxnPdf('${esc(id)}','${esc(type)}')"><span class="m-menu-left">Download PDF</span><span>›</span></button>
+        <button type="button" class="m-menu-row" onclick="UbitMobile.closeSheet();UbitMobile.downloadTxnPdf('${esc(id)}','${esc(type)}','${esc(overrideDocType || '')}')"><span class="m-menu-left">Download PDF</span><span>›</span></button>
       </div>
     `);
   }
@@ -5715,11 +5725,12 @@
       templateId: d.templateId,
       invoiceTemplate: d.templateId,
       paperSize: d.paperSize,
-      orientation: d.orientation
+      orientation: d.orientation,
+      _isDesignerPreview: true
     });
     const rendered = (window.UbitMobileInvoice && typeof window.UbitMobileInvoice.renderInvoiceHtml === 'function')
-      ? window.UbitMobileInvoice.renderInvoiceHtml(sampleTxn, 'Sale Invoice', previewCompany, { templateId: d.templateId, paperSize: d.paperSize, orientation: d.orientation })
-      : { html: '<div style="padding:16px;text-align:center;color:#64748b;">Invoice preview loading...</div>', paperWidthPx: 794 };
+      ? window.UbitMobileInvoice.renderInvoiceHtml(sampleTxn, 'Sale Invoice', previewCompany, { templateId: d.templateId, paperSize: d.paperSize, orientation: d.orientation, isDesignerPreview: true })
+      : { html: '<div style="padding:16px;text-align:center;color:#64748b;">Invoice preview loading...</div>', paperWidthPx: 760 };
 
     const tplHtml = templates.map(tpl => `
       <button type="button" class="m-inv-tpl-chip ${tpl.id === d.templateId ? 'active' : ''}" onclick="UbitMobile.setInvDraftField('templateId','${esc(tpl.id)}')">${esc(tpl.name.replace('Invoice ', ''))}</button>

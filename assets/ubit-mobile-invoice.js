@@ -255,17 +255,29 @@
     const c = company || {};
     const compMeta = c.meta || c;
     const docMeta = getDocMeta(type);
-    let _hardFixed = null;
-    try {
-      const _cid = c.id || (compMeta && compMeta.id) || "";
-      if (_cid) {
-        const _raw = localStorage.getItem("ubit_company_invoice_design_" + _cid);
-        if (_raw) _hardFixed = JSON.parse(_raw);
-      }
-    } catch (_e) {}
-    const tplId = opts.templateId || (_hardFixed && _hardFixed.templateId) || compMeta.templateId || compMeta.invoiceTemplate || c.templateId || c.invoiceTemplate || "gst_template_1";
-    const paperSize = opts.paperSize || (_hardFixed && _hardFixed.paperSize) || compMeta.paperSize || c.paperSize || "A4";
-    const orientation = opts.orientation || (_hardFixed && _hardFixed.orientation) || compMeta.orientation || c.orientation || "portrait";
+    const isDesignerPreview = Boolean(opts.isDesignerPreview);
+    const fixed = (!isDesignerPreview && typeof window.__ubitGetFixedInvoiceDesign === "function")
+      ? window.__ubitGetFixedInvoiceDesign(c)
+      : null;
+    let _hardFixed = fixed;
+    if (!_hardFixed && !isDesignerPreview) {
+      try {
+        const _cid = c.id || (compMeta && compMeta.id) || "";
+        if (_cid) {
+          const _raw = localStorage.getItem("ubit_company_invoice_design_" + _cid);
+          if (_raw) _hardFixed = JSON.parse(_raw);
+        }
+      } catch (_e) {}
+    }
+    const tplId = isDesignerPreview
+      ? (opts.templateId || compMeta.templateId || "gst_template_1")
+      : ((_hardFixed && _hardFixed.templateId) || compMeta.templateId || compMeta.invoiceTemplate || c.templateId || c.invoiceTemplate || "gst_template_1");
+    const paperSize = isDesignerPreview
+      ? (opts.paperSize || compMeta.paperSize || c.paperSize || "A4")
+      : ((_hardFixed && _hardFixed.paperSize) || compMeta.paperSize || c.paperSize || "A4");
+    const orientation = isDesignerPreview
+      ? (opts.orientation || compMeta.orientation || c.orientation || "portrait")
+      : ((_hardFixed && _hardFixed.orientation) || compMeta.orientation || c.orientation || "portrait");
     const isDemo = c.id === "comp_demo" || c.id === "comp_demo_workspace" || String(c.name || "").toLowerCase().includes("ubit demo");
     const demoRemoved = Boolean(c._logoRemoved || (c.meta && c.meta._logoRemoved));
     const logoUrl = c.logoUrl || compMeta.logoUrl || ((!demoRemoved && isDemo) ? "./assets/ubit-logo.png" : "");
@@ -275,14 +287,16 @@
 
     const inv = buildInvoiceObject(txn, type, c);
     // Preserve desktop rule: Sale Invoice / Debit Note / Purchase / etc. show ack based on company setting
-    let showAck = compMeta.showAckSlip !== false;
+    const effMeta = _hardFixed ? Object.assign({}, compMeta, _hardFixed) : compMeta;
+    let showAck = (effMeta.showAcknowledgement !== false && effMeta.showAckSlip !== false);
     if (docMeta.title === "PURCHASE BILL") showAck = false;
-    if (docMeta.title === "SALE ORDER" && compMeta.hideAckSaleOrder) showAck = false;
-    if (docMeta.title.includes("CREDIT NOTE") && compMeta.hideAckCreditNote) showAck = false;
-    if (docMeta.title.includes("CHALLAN") && compMeta.hideAckDeliveryChallan) showAck = false;
-    if (docMeta.title.includes("DEBIT NOTE") && compMeta.hideAckDebitNote) showAck = false;
+    if (docMeta.title === "TAX INVOICE" && effMeta.hideAckSales) showAck = false;
+    if (docMeta.title === "SALE ORDER" && effMeta.hideAckSaleOrder) showAck = false;
+    if (docMeta.title.includes("CREDIT NOTE") && effMeta.hideAckCreditNote) showAck = false;
+    if (docMeta.title.includes("CHALLAN") && effMeta.hideAckDeliveryChallan) showAck = false;
+    if (docMeta.title.includes("DEBIT NOTE") && effMeta.hideAckDebitNote) showAck = false;
 
-    const compPayload = Object.assign({}, compMeta, c, {
+    const compPayload = Object.assign({}, compMeta, c, _hardFixed || {}, {
       name: c.name || c.businessName || compMeta.name || "UBIT Pro ERP",
       address: c.address || compMeta.address || "",
       phone: c.phone || compMeta.phone || "",
@@ -293,6 +307,7 @@
       templateId: tplId,
       paperSize,
       orientation,
+      _isDesignerPreview: isDesignerPreview,
       customTitle: docMeta.title,
       isPurchaseDoc: docMeta.isPurchaseDoc,
       isDeliveryChallanDoc: Boolean(docMeta.isDeliveryChallanDoc),
@@ -301,8 +316,8 @@
     });
 
     const spec = (typeof window.__ubitGetPaperSpec === "function")
-      ? window.__ubitGetPaperSpec(paperSize, orientation)
-      : { widthPx: 794, heightPx: 1123 };
+      ? window.__ubitGetPaperSpec(paperSize, orientation, (compPayload.customThermalWidth || 80))
+      : { contentWidthPx: 760, widthPx: 760, heightPx: 1075 };
 
     const qrUrl = defBank && (defBank.upiId || defBank.upi) ? "" : "";
     const vnode = window.__ubitRenderInvoiceDesign(
@@ -324,20 +339,22 @@
       templateId: tplId,
       paperSize,
       orientation,
-      paperWidthPx: Math.max(240, Number(spec.sheetWidthPx || spec.widthPx || 794)),
-      paperHeightPx: Math.max(320, Number(spec.sheetHeightPx || spec.heightPx || 1123)),
+      paperWidthPx: Math.max(240, Number(spec.contentWidthPx || spec.sheetWidthPx || spec.widthPx || 760)),
+      paperHeightPx: Math.max(320, Number(spec.sheetHeightPx || spec.heightPx || 1075)),
       docTitle: docMeta.title,
       docNo: inv.invoiceNo
     };
   }
 
-  function printInvoiceHtml(invoiceHtml, docTitle, paperSize, orientation) {
+  function getSharedInvoicePrintCss(paperSize, orientation, paperWidthPx) {
     const pageSpec = (paperSize || "A4") + " " + (orientation || "portrait");
     const engineStyles = (document.getElementById("ubit-invoice-engine-styles") || {}).textContent || "";
-    const printCss = `
+    const wPx = Math.max(240, Number(paperWidthPx || 760));
+    return `
       @page { size: ${pageSpec}; margin: 0mm !important; }
-      html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif; }
+      html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif; color: #0f172a; }
       .print-root { display: flex; justify-content: center; align-items: flex-start; padding: 6mm; box-sizing: border-box; width: 100%; }
+      .print-sheet { width: ${wPx}px; max-width: 100%; margin: 0 auto; box-sizing: border-box; background: #fff; }
       ${engineStyles}
       .flex { display: flex; } .inline-flex { display: inline-flex; } .flex-col { flex-direction: column; } .flex-1 { flex: 1 1 0%; }
       .items-center { align-items: center; } .justify-between { justify-content: space-between; } .shrink-0 { flex-shrink: 0; }
@@ -357,8 +374,11 @@
       .text-xs { font-size: 12px; } .text-sm { font-size: 14px; } .text-base { font-size: 16px; }
       .tracking-wide { letter-spacing: 0.025em; } .tracking-wider { letter-spacing: 0.05em; }
     `;
+  }
 
-    const fullDoc = `<!doctype html><html><head><meta charset="utf-8"><title>${escHtml(docTitle || "Invoice")}</title><style>${printCss}</style></head><body><div class="print-root">${invoiceHtml}</div></body></html>`;
+  function printInvoiceHtml(invoiceHtml, docTitle, paperSize, orientation, paperWidthPx) {
+    const printCss = getSharedInvoicePrintCss(paperSize, orientation, paperWidthPx);
+    const fullDoc = `<!doctype html><html><head><meta charset="utf-8"><title>${escHtml(docTitle || "Invoice")}</title><style>${printCss}</style></head><body><div class="print-root"><div class="print-sheet">${invoiceHtml}</div></div></body></html>`;
 
     let iframe = document.getElementById("ubitMobilePrintFrame");
     if (iframe) iframe.remove();
@@ -377,13 +397,105 @@
       } catch (e) {
         window.print();
       }
-    }, 180);
+    }, 220);
+  }
+
+  async function generateInvoicePdf(rendered, docTypeLabel) {
+    const PDFClass = window.Ur || (window.jspdf && window.jspdf.jsPDF);
+    if (!rendered || !rendered.html || typeof window.html2canvas !== "function" || !PDFClass) {
+      return null;
+    }
+    const targetW = Math.max(240, Number(rendered.paperWidthPx || 760));
+    const paperSize = String(rendered.paperSize || "A4");
+    const isLandscape = String(rendered.orientation || "").toLowerCase() === "landscape";
+    const isThermal = /thermal|58mm|80mm|110mm|inch|custom/i.test(paperSize) || String(rendered.templateId || "").startsWith("thermal_");
+    const spec = (typeof window.__ubitGetPaperSpec === "function")
+      ? window.__ubitGetPaperSpec(paperSize, isLandscape ? "landscape" : "portrait", 80)
+      : null;
+
+    const host = document.createElement("div");
+    host.className = "m-inv-engine-host";
+    host.style.cssText = `position:fixed;left:-10000px;top:0;width:${targetW}px;background:#ffffff;color:#0f172a;box-sizing:border-box;padding:0;margin:0;overflow:visible;z-index:-99999;font-family:'Segoe UI',system-ui,-apple-system,BlinkMacSystemFont,Roboto,sans-serif;font-variant-numeric:tabular-nums lining-nums;`;
+    host.innerHTML = rendered.html;
+    document.body.appendChild(host);
+
+    try {
+      // Wait for logo/QR images to decode before capture
+      const imgs = Array.from(host.querySelectorAll("img"));
+      await Promise.all(imgs.map(img => img.complete ? Promise.resolve() : new Promise(res => {
+        const done = () => res();
+        img.addEventListener("load", done, { once: true });
+        img.addEventListener("error", done, { once: true });
+        setTimeout(done, 1500);
+      })));
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+      const canvas = await window.html2canvas(host, {
+        scale: 2.5,
+        useCORS: true,
+        allowTaint: true,
+        logging: false,
+        backgroundColor: "#ffffff",
+        width: targetW,
+        windowWidth: targetW
+      });
+
+      const imgData = canvas.toDataURL("image/png");
+      let pdf, pdfW, pdfH, marginMm = 6;
+
+      if (isThermal || (spec && spec.isThermal)) {
+        pdfW = (spec && spec.pageWidthMm) || 80;
+        const imgH = (canvas.height * pdfW) / canvas.width;
+        pdfH = Math.max(80, Math.ceil(imgH) + 6);
+        pdf = new PDFClass("p", "mm", [pdfW, pdfH]);
+        pdf.addImage(imgData, "PNG", 0, 2, pdfW, imgH);
+      } else {
+        const upper = paperSize.toUpperCase();
+        let fmt = "a4";
+        if (upper.includes("A3")) { fmt = "a3"; pdfW = isLandscape ? 420 : 297; pdfH = isLandscape ? 297 : 420; marginMm = 8; }
+        else if (upper.includes("LEGAL")) { fmt = "legal"; pdfW = isLandscape ? 355.6 : 215.9; pdfH = isLandscape ? 215.9 : 355.6; marginMm = 6; }
+        else if (upper.includes("LETTER")) { fmt = "letter"; pdfW = isLandscape ? 279.4 : 215.9; pdfH = isLandscape ? 215.9 : 279.4; marginMm = 6; }
+        else if (upper.includes("A6")) { fmt = "a6"; pdfW = isLandscape ? 148 : 105; pdfH = isLandscape ? 105 : 148; marginMm = 4; }
+        else if (upper.includes("A5")) { fmt = "a5"; pdfW = isLandscape ? 210 : 148; pdfH = isLandscape ? 148 : 210; marginMm = 5; }
+        else { fmt = "a4"; pdfW = isLandscape ? 297 : 210; pdfH = isLandscape ? 210 : 297; marginMm = 6; }
+
+        pdf = new PDFClass(isLandscape ? "l" : "p", "mm", fmt);
+        const availW = Math.max(20, pdfW - marginMm * 2);
+        const availH = Math.max(20, pdfH - marginMm * 2);
+        const naturalH = (canvas.height * availW) / canvas.width;
+        let drawW = availW;
+        let drawH = naturalH;
+        if (drawH > availH) {
+          const fit = availH / drawH;
+          drawW = availW * fit;
+          drawH = availH;
+        }
+        const xOff = (pdfW - drawW) / 2;
+        const yOff = marginMm;
+        pdf.addImage(imgData, "PNG", xOff, yOff, drawW, drawH);
+      }
+
+      const safeDocNo = String(rendered.docNo || "DOC").replace(/[^a-zA-Z0-9_-]+/g, "_");
+      const safeType = String(docTypeLabel || rendered.docTitle || "Invoice").replace(/[^a-zA-Z0-9]+/g, "_");
+      const filename = `${safeType}_${safeDocNo}.pdf`;
+      const blob = pdf.output("blob");
+      const ab = await blob.arrayBuffer();
+      const bytes = new Uint8Array(ab);
+      let bin = "";
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      const base64 = btoa(bin);
+      const file = typeof File === "function" ? new File([blob], filename, { type: "application/pdf" }) : null;
+      return { bytes, blob, file, base64, filename, docNo: rendered.docNo, docTitle: rendered.docTitle };
+    } finally {
+      if (host.parentNode) host.parentNode.removeChild(host);
+    }
   }
 
   window.UbitMobileInvoice = {
     getTemplates: () => TEMPLATES.slice(),
     renderInvoiceHtml,
     printInvoiceHtml,
+    generateInvoicePdf,
     amountToWordsIndian,
     vnodeToHtml
   };
