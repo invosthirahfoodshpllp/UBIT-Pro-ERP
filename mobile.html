@@ -10,6 +10,16 @@
   <link rel="stylesheet" href="./assets/ubit-mobile.css" />
 </head>
 <body>
+  <!-- Initial App Loading Splash Screen -->
+  <div id="mAppSplash" class="m-app-splash hidden" aria-live="polite" aria-label="Loading UBIT Pro ERP">
+    <div class="m-splash-inner">
+      <img src="./assets/ubit-logo.png" alt="UBIT Pro ERP" class="m-splash-logo" />
+      <div class="m-splash-title">UBIT Pro ERP</div>
+      <div class="m-splash-bar"><div class="m-splash-bar-fill"></div></div>
+      <div class="m-splash-sub">Fetching latest data...</div>
+    </div>
+  </div>
+
   <!-- Internet Required Overlay -->
   <div id="offlineOverlay" class="offline-overlay hidden">
     <div class="offline-card">

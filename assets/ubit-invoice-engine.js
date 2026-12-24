@@ -2679,6 +2679,431 @@ if (typeof window !== "undefined") {
   window.__ubitRenderEInvoiceQR = renderUbitEInvoiceQR;
   window.__ubitRenderTerms = renderUbitTerms;
   window.__ubitRenderAckSlip = renderUbitAckSlip;
+
+  const _uEsc = (v) => String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const _uNum = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+  const _uFmt = (v) => "₹ " + _uNum(v).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const _uDate = (d) => {
+    if (!d) return "-";
+    const dt = new Date(d);
+    if (isNaN(dt.getTime())) return String(d);
+    const dd = String(dt.getDate()).padStart(2, "0");
+    const mm = String(dt.getMonth() + 1).padStart(2, "0");
+    return dd + "/" + mm + "/" + dt.getFullYear();
+  };
+  const _uWords = (num) => {
+    const n = Math.round(Math.abs(_uNum(num)));
+    if (n === 0) return "Zero Rupees Only";
+    const a = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
+    const b = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+    const two = (x) => x < 20 ? a[x] : (b[Math.floor(x / 10)] + (x % 10 ? " " + a[x % 10] : ""));
+    const three = (x) => {
+      const h = Math.floor(x / 100), r = x % 100;
+      return (h ? a[h] + " Hundred" + (r ? " " : "") : "") + (r ? two(r) : "");
+    };
+    let rem = n;
+    const parts = [];
+    const cr = Math.floor(rem / 10000000); rem %= 10000000;
+    const lk = Math.floor(rem / 100000); rem %= 100000;
+    const th = Math.floor(rem / 1000); rem %= 1000;
+    if (cr) parts.push(two(cr) + " Crore");
+    if (lk) parts.push(two(lk) + " Lakh");
+    if (th) parts.push(two(th) + " Thousand");
+    if (rem) parts.push(three(rem));
+    return parts.join(" ") + " Rupees Only";
+  };
+
+  function buildUbitManufactureReceiptHtml(entry, company) {
+    const e = entry || {};
+    const c = company || {};
+    const meta = c.meta || c || {};
+    const logo = meta.logoUrl || c.logo || "./assets/ubit-logo.png";
+    const compName = meta.name || c.name || "Company Name";
+    const compAddr = meta.address || c.address || "";
+    const compGstin = meta.gstin || c.gstin || "";
+    const compPhone = meta.phone || c.phone || "";
+    const compEmail = meta.email || c.email || "";
+
+    const itemsCatalog = Array.isArray(c.items) ? c.items : [];
+    const bulkQty = _uNum(e.bulkQty || e.consumedQty || 0);
+    const retailQty = _uNum(e.retailQty || e.qty || e.quantity || 0);
+    const retailUnit = e.retailUnit || e.unit || "PCS";
+    const bulkUnit = e.bulkUnit || "Units";
+
+    const rawLines = Array.isArray(e.rawMaterials) && e.rawMaterials.length > 0
+      ? e.rawMaterials.map(rm => {
+          const cat = itemsCatalog.find(it => it && (it.id === rm.itemId || it.name === rm.name));
+          const q = _uNum(rm.qty || rm.quantity || 0);
+          const rate = _uNum(rm.rate || rm.price || (cat && (cat.purchasePrice || cat.salePrice)) || 0);
+          const amt = _uNum(rm.amount || rm.total || q * rate);
+          return { name: rm.name || rm.itemName || (cat && cat.name) || "Raw Material", code: rm.code || (cat && cat.code) || "-", qty: q, unit: rm.unit || (cat && cat.unit) || "PCS", rate, amt };
+        })
+      : (e.bulkItemName || bulkQty > 0 ? (() => {
+          const cat = itemsCatalog.find(it => it && (it.id === e.bulkItemId || it.name === e.bulkItemName));
+          const rate = bulkQty > 0 ? _uNum(e.rawMaterialCost || 0) / bulkQty : _uNum((cat && cat.purchasePrice) || 0);
+          const amt = _uNum(e.rawMaterialCost || bulkQty * rate);
+          return [{ name: e.bulkItemName || (cat && cat.name) || "Stock Consumed", code: e.bulkItemCode || (cat && cat.code) || "-", qty: bulkQty, unit: bulkUnit, rate, amt }];
+        })() : []);
+
+    const totalStockUsedQty = rawLines.reduce((s, r) => s + r.qty, 0);
+    const totalStockUsedAmt = rawLines.reduce((s, r) => s + r.amt, 0);
+
+    const expLines = [
+      { label: "Operation / Machine Cost", amt: _uNum(e.operationCost) },
+      { label: "Wastage / Scrap Cost", amt: _uNum(e.wastageCost) },
+      { label: "Labour / Wages Cost", amt: _uNum(e.labourCost) },
+      { label: "Packing Material Cost", amt: _uNum(e.packingCost) }
+    ];
+    if (Array.isArray(e.expenses)) {
+      e.expenses.forEach(x => {
+        if (x && _uNum(x.amount || x.cost) > 0) {
+          expLines.push({ label: x.name || x.label || "Other Expense", amt: _uNum(x.amount || x.cost) });
+        }
+      });
+    }
+    const visibleExp = expLines.filter(x => x.amt > 0);
+    const totalExp = _uNum(e.totalExpenses || visibleExp.reduce((s, x) => s + x.amt, 0));
+    const overallTotal = _uNum(e.totalCost || (totalStockUsedAmt + totalExp));
+    const perPc = _uNum(e.avgCostPerPcs || (retailQty > 0 ? overallTotal / retailQty : 0));
+
+    return `
+      <div style="width:100%;max-width:794px;margin:0 auto;background:#ffffff;color:#0f172a;font-family:'Barlow','Inter',Arial,sans-serif;border:1.5px solid #10263c;box-sizing:border-box;padding:18px;font-size:12px;line-height:1.4;">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #10263c;padding-bottom:10px;margin-bottom:12px;">
+          <div style="font-size:18px;font-weight:900;letter-spacing:0.04em;color:#10263c;">MANUFACTURE RECEIPT</div>
+          <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#475569;letter-spacing:0.06em;">Production / Conversion Voucher</div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;gap:14px;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid #cbd5e1;">
+          <div style="display:flex;gap:10px;align-items:flex-start;min-width:0;flex:1;">
+            <img src="${_uEsc(logo)}" alt="Logo" style="width:52px;height:52px;object-fit:contain;border:1px solid #e2e8f0;border-radius:6px;flex-shrink:0;" onerror="this.style.display='none'" />
+            <div>
+              <div style="font-size:15px;font-weight:800;color:#10263c;text-transform:uppercase;">${_uEsc(compName)}</div>
+              ${compAddr ? `<div style="font-size:11px;color:#475569;max-width:340px;">${_uEsc(compAddr)}</div>` : ""}
+              <div style="font-size:11px;color:#334155;margin-top:2px;">
+                ${compGstin ? `<b>GSTIN:</b> ${_uEsc(compGstin)}` : ""}
+                ${compPhone ? `${compGstin ? " | " : ""}<b>Ph:</b> ${_uEsc(compPhone)}` : ""}
+                ${compEmail ? ` | <b>Email:</b> ${_uEsc(compEmail)}` : ""}
+              </div>
+            </div>
+          </div>
+          <table style="border-collapse:collapse;font-size:11px;min-width:230px;flex-shrink:0;">
+            <tr><td style="border:1px solid #cbd5e1;padding:4px 8px;color:#64748b;font-weight:700;">RECEIPT NO</td><td style="border:1px solid #cbd5e1;padding:4px 8px;font-family:monospace;font-weight:800;color:#10263c;">${_uEsc(e.entryNo || e.id || "-")}</td></tr>
+            <tr><td style="border:1px solid #cbd5e1;padding:4px 8px;color:#64748b;font-weight:700;">DATE</td><td style="border:1px solid #cbd5e1;padding:4px 8px;font-family:monospace;">${_uEsc(_uDate(e.date))}</td></tr>
+            <tr><td style="border:1px solid #cbd5e1;padding:4px 8px;color:#64748b;font-weight:700;">GODOWN / UNIT</td><td style="border:1px solid #cbd5e1;padding:4px 8px;font-weight:700;">${_uEsc(e.godown || "Main Godown")}</td></tr>
+            <tr><td style="border:1px solid #cbd5e1;padding:4px 8px;color:#64748b;font-weight:700;">BATCH NO</td><td style="border:1px solid #cbd5e1;padding:4px 8px;font-family:monospace;">${_uEsc(e.batchNo || "-")}</td></tr>
+          </table>
+        </div>
+
+        <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:10px 12px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+          <div>
+            <div style="font-size:10px;font-weight:800;color:#64748b;text-transform:uppercase;letter-spacing:0.05em;">Finished Product Produced</div>
+            <div style="font-size:14px;font-weight:800;color:#10263c;margin-top:2px;">${_uEsc(e.retailItemName || e.productName || e.itemName || "-")}</div>
+            ${e.retailItemCode ? `<div style="font-size:11px;color:#475569;font-family:monospace;">Code: ${_uEsc(e.retailItemCode)}</div>` : ""}
+          </div>
+          <div style="text-align:right;">
+            <div style="font-size:10px;font-weight:800;color:#64748b;text-transform:uppercase;letter-spacing:0.05em;">Overall Volume Produced</div>
+            <div style="font-size:16px;font-weight:900;color:#10263c;font-family:monospace;margin-top:2px;">${retailQty} ${_uEsc(retailUnit)}</div>
+          </div>
+        </div>
+
+        <div style="font-size:11px;font-weight:800;color:#10263c;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:4px;">1. Stock / Raw Materials Used</div>
+        <table style="width:100%;border-collapse:collapse;margin-bottom:12px;font-size:11px;">
+          <thead>
+            <tr style="background:#10263c;color:#ffffff;">
+              <th style="border:1px solid #10263c;padding:6px 8px;text-align:center;width:32px;">#</th>
+              <th style="border:1px solid #10263c;padding:6px 8px;text-align:left;">Item / Raw Material</th>
+              <th style="border:1px solid #10263c;padding:6px 8px;text-align:left;width:90px;">Code</th>
+              <th style="border:1px solid #10263c;padding:6px 8px;text-align:right;width:90px;">Qty Used</th>
+              <th style="border:1px solid #10263c;padding:6px 8px;text-align:right;width:95px;">Rate / Unit</th>
+              <th style="border:1px solid #10263c;padding:6px 8px;text-align:right;width:110px;">Amount (₹)</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rawLines.length ? rawLines.map((r, i) => `
+              <tr>
+                <td style="border:1px solid #cbd5e1;padding:6px 8px;text-align:center;">${i + 1}</td>
+                <td style="border:1px solid #cbd5e1;padding:6px 8px;font-weight:600;">${_uEsc(r.name)}</td>
+                <td style="border:1px solid #cbd5e1;padding:6px 8px;font-family:monospace;color:#475569;">${_uEsc(r.code)}</td>
+                <td style="border:1px solid #cbd5e1;padding:6px 8px;text-align:right;font-family:monospace;">${r.qty} ${_uEsc(r.unit)}</td>
+                <td style="border:1px solid #cbd5e1;padding:6px 8px;text-align:right;font-family:monospace;">${_uFmt(r.rate)}</td>
+                <td style="border:1px solid #cbd5e1;padding:6px 8px;text-align:right;font-family:monospace;font-weight:700;">${_uFmt(r.amt)}</td>
+              </tr>
+            `).join("") : `<tr><td colspan="6" style="border:1px solid #cbd5e1;padding:8px;text-align:center;color:#64748b;">No raw material rows recorded.</td></tr>`}
+            <tr style="background:#f1f5f9;font-weight:800;">
+              <td colspan="3" style="border:1px solid #cbd5e1;padding:6px 8px;text-align:right;">Total Stock Used</td>
+              <td style="border:1px solid #cbd5e1;padding:6px 8px;text-align:right;font-family:monospace;">${totalStockUsedQty}</td>
+              <td style="border:1px solid #cbd5e1;padding:6px 8px;text-align:right;color:#64748b;">—</td>
+              <td style="border:1px solid #cbd5e1;padding:6px 8px;text-align:right;font-family:monospace;">${_uFmt(totalStockUsedAmt)}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div style="font-size:11px;font-weight:800;color:#10263c;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:4px;">2. Manufacturing &amp; Packing Expenses</div>
+        <table style="width:100%;border-collapse:collapse;margin-bottom:12px;font-size:11px;">
+          <thead>
+            <tr style="background:#10263c;color:#ffffff;">
+              <th style="border:1px solid #10263c;padding:6px 8px;text-align:center;width:32px;">#</th>
+              <th style="border:1px solid #10263c;padding:6px 8px;text-align:left;">Expense Head</th>
+              <th style="border:1px solid #10263c;padding:6px 8px;text-align:right;width:130px;">Amount (₹)</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${(visibleExp.length ? visibleExp : expLines).map((x, i) => `
+              <tr>
+                <td style="border:1px solid #cbd5e1;padding:6px 8px;text-align:center;">${i + 1}</td>
+                <td style="border:1px solid #cbd5e1;padding:6px 8px;font-weight:600;">${_uEsc(x.label)}</td>
+                <td style="border:1px solid #cbd5e1;padding:6px 8px;text-align:right;font-family:monospace;">${_uFmt(x.amt)}</td>
+              </tr>
+            `).join("")}
+            <tr style="background:#f1f5f9;font-weight:800;">
+              <td colspan="2" style="border:1px solid #cbd5e1;padding:6px 8px;text-align:right;">Total Expenses</td>
+              <td style="border:1px solid #cbd5e1;padding:6px 8px;text-align:right;font-family:monospace;">${_uFmt(totalExp)}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div style="display:flex;gap:12px;align-items:stretch;margin-bottom:12px;flex-wrap:wrap;">
+          <div style="flex:1;min-width:240px;border:1px solid #cbd5e1;border-radius:6px;padding:10px 12px;background:#f8fafc;">
+            <div style="font-size:10px;font-weight:800;color:#64748b;text-transform:uppercase;margin-bottom:4px;">Total Cost In Words</div>
+            <div style="font-size:12px;font-weight:700;color:#0f172a;">${_uEsc(_uWords(overallTotal))}</div>
+            ${e.notes ? `<div style="margin-top:8px;padding-top:6px;border-top:1px dashed #cbd5e1;font-size:11px;color:#475569;"><b>Notes:</b> ${_uEsc(e.notes)}</div>` : ""}
+          </div>
+          <div style="width:270px;border:1.5px solid #10263c;border-radius:6px;overflow:hidden;flex-shrink:0;">
+            <div style="display:flex;justify-content:space-between;padding:6px 10px;border-bottom:1px solid #cbd5e1;font-size:11px;"><span>Total Stock Used</span><b style="font-family:monospace;">${_uFmt(totalStockUsedAmt)}</b></div>
+            <div style="display:flex;justify-content:space-between;padding:6px 10px;border-bottom:1px solid #cbd5e1;font-size:11px;"><span>Total Expenses</span><b style="font-family:monospace;">${_uFmt(totalExp)}</b></div>
+            <div style="display:flex;justify-content:space-between;padding:7px 10px;background:#10263c;color:#ffffff;font-size:12px;font-weight:800;"><span>Overall Total (${retailQty} ${_uEsc(retailUnit)})</span><span style="font-family:monospace;">${_uFmt(overallTotal)}</span></div>
+            <div style="display:flex;justify-content:space-between;padding:7px 10px;background:#f1f5f9;font-size:12px;font-weight:900;color:#10263c;"><span>Per ${_uEsc(retailUnit)} Value</span><span style="font-family:monospace;">${_uFmt(perPc)}</span></div>
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:26px;padding-top:10px;border-top:1px solid #cbd5e1;">
+          <div style="font-size:11px;color:#475569;border-top:1px solid #64748b;padding-top:4px;min-width:160px;text-align:center;">Prepared By</div>
+          <div style="text-align:center;min-width:190px;">
+            <div style="font-size:11px;font-weight:700;color:#10263c;margin-bottom:26px;">For ${_uEsc(compName)}</div>
+            <div style="font-size:11px;color:#475569;border-top:1px solid #64748b;padding-top:4px;">Authorized Signatory</div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function buildUbitGodownTransferHtml(transfer, company) {
+    const t = transfer || {};
+    const c = company || {};
+    const meta = c.meta || c || {};
+    const logo = meta.logoUrl || c.logo || "./assets/ubit-logo.png";
+    const compName = meta.name || c.name || "Company Name";
+    const compAddr = meta.address || c.address || "";
+    const compGstin = meta.gstin || c.gstin || "";
+    const compPhone = meta.phone || c.phone || "";
+    const compEmail = meta.email || c.email || "";
+
+    const godowns = Array.isArray(c.godowns) ? c.godowns : [];
+    const itemsCatalog = Array.isArray(c.items) ? c.items : [];
+    const findGd = (nm) => godowns.find(g => g && String(g.name || "").trim().toLowerCase() === String(nm || "").trim().toLowerCase()) || null;
+    const fromGd = findGd(t.fromGodown) || {};
+    const toGd = findGd(t.toGodown) || {};
+
+    const fromGstin = t.fromGstin || fromGd.gstin || compGstin || "";
+    const toGstin = t.toGstin || toGd.gstin || compGstin || "";
+    const isInterState = fromGstin && toGstin && fromGstin.slice(0, 2) !== toGstin.slice(0, 2);
+
+    const rawItems = Array.isArray(t.items) && t.items.length > 0
+      ? t.items
+      : [{ name: t.itemName || "Item", code: t.itemCode || "", hsn: t.hsn || "", qty: t.qty || 0, unit: t.unit || "PCS", rate: t.rate || t.price || 0, gstRate: t.gstRate }];
+
+    let totalQty = 0, taxableTotal = 0, gstTotal = 0;
+    const lines = rawItems.map(it => {
+      const cat = itemsCatalog.find(x => x && ((it.itemId && x.id === it.itemId) || (it.name && x.name === it.name))) || {};
+      const qty = _uNum(it.qty || it.quantity || 0);
+      const rate = _uNum(it.rate || it.price || cat.purchasePrice || cat.salePrice || 0);
+      const gstRate = _uNum(it.gstRate !== undefined ? it.gstRate : (cat.gstRate !== undefined ? cat.gstRate : (cat.taxRate || 0)));
+      const taxable = qty * rate;
+      const gstAmt = (taxable * gstRate) / 100;
+      const lineTotal = taxable + gstAmt;
+      totalQty += qty;
+      taxableTotal += taxable;
+      gstTotal += gstAmt;
+      return {
+        name: it.name || it.itemName || cat.name || "Item",
+        code: it.code || it.itemCode || cat.code || "-",
+        hsn: it.hsn || it.hsnCode || cat.hsn || cat.hsnCode || "-",
+        qty,
+        unit: it.unit || cat.unit || "PCS",
+        rate,
+        taxable,
+        gstRate,
+        gstAmt,
+        total: lineTotal
+      };
+    });
+    const grandTotal = taxableTotal + gstTotal;
+    const cgst = isInterState ? 0 : gstTotal / 2;
+    const sgst = isInterState ? 0 : gstTotal / 2;
+    const igst = isInterState ? gstTotal : 0;
+
+    return `
+      <div style="width:100%;max-width:794px;margin:0 auto;background:#ffffff;color:#0f172a;font-family:'Barlow','Inter',Arial,sans-serif;border:1.5px solid #10263c;box-sizing:border-box;padding:18px;font-size:12px;line-height:1.4;">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #10263c;padding-bottom:10px;margin-bottom:12px;">
+          <div style="font-size:18px;font-weight:900;letter-spacing:0.04em;color:#10263c;">GODOWN TRANSFER CHALLAN</div>
+          <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#475569;letter-spacing:0.06em;">Rule 55 — Stock Transfer Bill</div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;gap:14px;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid #cbd5e1;">
+          <div style="display:flex;gap:10px;align-items:flex-start;min-width:0;flex:1;">
+            <img src="${_uEsc(logo)}" alt="Logo" style="width:52px;height:52px;object-fit:contain;border:1px solid #e2e8f0;border-radius:6px;flex-shrink:0;" onerror="this.style.display='none'" />
+            <div>
+              <div style="font-size:15px;font-weight:800;color:#10263c;text-transform:uppercase;">${_uEsc(compName)}</div>
+              ${compAddr ? `<div style="font-size:11px;color:#475569;max-width:340px;">${_uEsc(compAddr)}</div>` : ""}
+              <div style="font-size:11px;color:#334155;margin-top:2px;">
+                ${compGstin ? `<b>GSTIN:</b> ${_uEsc(compGstin)}` : ""}
+                ${compPhone ? `${compGstin ? " | " : ""}<b>Ph:</b> ${_uEsc(compPhone)}` : ""}
+                ${compEmail ? ` | <b>Email:</b> ${_uEsc(compEmail)}` : ""}
+              </div>
+            </div>
+          </div>
+          <table style="border-collapse:collapse;font-size:11px;min-width:240px;flex-shrink:0;">
+            <tr><td style="border:1px solid #cbd5e1;padding:4px 8px;color:#64748b;font-weight:700;">CHALLAN NO</td><td style="border:1px solid #cbd5e1;padding:4px 8px;font-family:monospace;font-weight:800;color:#10263c;">${_uEsc(t.challanNo || t.transferNo || t.id || "-")}</td></tr>
+            <tr><td style="border:1px solid #cbd5e1;padding:4px 8px;color:#64748b;font-weight:700;">DATE</td><td style="border:1px solid #cbd5e1;padding:4px 8px;font-family:monospace;">${_uEsc(_uDate(t.date))}</td></tr>
+            <tr><td style="border:1px solid #cbd5e1;padding:4px 8px;color:#64748b;font-weight:700;">VEHICLE NO</td><td style="border:1px solid #cbd5e1;padding:4px 8px;font-family:monospace;font-weight:700;">${_uEsc(t.vehicleNo || "-")}</td></tr>
+            <tr><td style="border:1px solid #cbd5e1;padding:4px 8px;color:#64748b;font-weight:700;">E-WAY BILL NO</td><td style="border:1px solid #cbd5e1;padding:4px 8px;font-family:monospace;font-weight:700;">${_uEsc(t.ewayBillNo || "-")}</td></tr>
+          </table>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+          <div style="border:1px solid #cbd5e1;border-radius:6px;padding:10px 12px;background:#f8fafc;">
+            <div style="font-size:10px;font-weight:800;color:#64748b;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:3px;">From Godown (Dispatch Source)</div>
+            <div style="font-size:13.5px;font-weight:800;color:#10263c;">${_uEsc(t.fromGodown || "-")}</div>
+            ${fromGd.type ? `<div style="font-size:10.5px;color:#64748b;font-weight:600;">Type: ${_uEsc(fromGd.type)}</div>` : ""}
+            ${fromGd.location ? `<div style="font-size:11px;color:#334155;margin-top:2px;">${_uEsc(fromGd.location)}</div>` : ""}
+            ${fromGd.contactPerson || fromGd.phone ? `<div style="font-size:11px;color:#334155;">${_uEsc([fromGd.contactPerson, fromGd.phone].filter(Boolean).join(" • "))}</div>` : ""}
+            ${fromGstin ? `<div style="font-size:11px;font-family:monospace;font-weight:700;color:#10263c;margin-top:2px;">GSTIN: ${_uEsc(fromGstin)}</div>` : ""}
+          </div>
+          <div style="border:1px solid #cbd5e1;border-radius:6px;padding:10px 12px;background:#f8fafc;">
+            <div style="font-size:10px;font-weight:800;color:#64748b;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:3px;">To Godown (Destination)</div>
+            <div style="font-size:13.5px;font-weight:800;color:#10263c;">${_uEsc(t.toGodown || "-")}</div>
+            ${toGd.type ? `<div style="font-size:10.5px;color:#64748b;font-weight:600;">Type: ${_uEsc(toGd.type)}</div>` : ""}
+            ${toGd.location ? `<div style="font-size:11px;color:#334155;margin-top:2px;">${_uEsc(toGd.location)}</div>` : ""}
+            ${toGd.contactPerson || toGd.phone ? `<div style="font-size:11px;color:#334155;">${_uEsc([toGd.contactPerson, toGd.phone].filter(Boolean).join(" • "))}</div>` : ""}
+            ${toGstin ? `<div style="font-size:11px;font-family:monospace;font-weight:700;color:#10263c;margin-top:2px;">GSTIN: ${_uEsc(toGstin)}</div>` : ""}
+          </div>
+        </div>
+
+        <table style="width:100%;border-collapse:collapse;margin-bottom:12px;font-size:10.5px;">
+          <thead>
+            <tr style="background:#10263c;color:#ffffff;">
+              <th style="border:1px solid #10263c;padding:6px 5px;text-align:center;width:26px;">#</th>
+              <th style="border:1px solid #10263c;padding:6px 6px;text-align:left;">Item &amp; Description</th>
+              <th style="border:1px solid #10263c;padding:6px 5px;text-align:center;width:68px;">HSN/SAC</th>
+              <th style="border:1px solid #10263c;padding:6px 5px;text-align:right;width:62px;">Qty</th>
+              <th style="border:1px solid #10263c;padding:6px 5px;text-align:right;width:74px;">Rate (₹)</th>
+              <th style="border:1px solid #10263c;padding:6px 5px;text-align:right;width:82px;">Taxable (₹)</th>
+              <th style="border:1px solid #10263c;padding:6px 5px;text-align:right;width:46px;">GST%</th>
+              <th style="border:1px solid #10263c;padding:6px 5px;text-align:right;width:74px;">GST (₹)</th>
+              <th style="border:1px solid #10263c;padding:6px 6px;text-align:right;width:88px;">Total (₹)</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${lines.map((l, i) => `
+              <tr>
+                <td style="border:1px solid #cbd5e1;padding:6px 5px;text-align:center;">${i + 1}</td>
+                <td style="border:1px solid #cbd5e1;padding:6px 6px;font-weight:600;">${_uEsc(l.name)}${l.code && l.code !== "-" ? `<div style="font-size:9.5px;color:#64748b;font-family:monospace;">Code: ${_uEsc(l.code)}</div>` : ""}</td>
+                <td style="border:1px solid #cbd5e1;padding:6px 5px;text-align:center;font-family:monospace;">${_uEsc(l.hsn)}</td>
+                <td style="border:1px solid #cbd5e1;padding:6px 5px;text-align:right;font-family:monospace;">${l.qty} ${_uEsc(l.unit)}</td>
+                <td style="border:1px solid #cbd5e1;padding:6px 5px;text-align:right;font-family:monospace;">${_uNum(l.rate).toFixed(2)}</td>
+                <td style="border:1px solid #cbd5e1;padding:6px 5px;text-align:right;font-family:monospace;">${_uNum(l.taxable).toFixed(2)}</td>
+                <td style="border:1px solid #cbd5e1;padding:6px 5px;text-align:right;font-family:monospace;">${l.gstRate}%</td>
+                <td style="border:1px solid #cbd5e1;padding:6px 5px;text-align:right;font-family:monospace;">${_uNum(l.gstAmt).toFixed(2)}</td>
+                <td style="border:1px solid #cbd5e1;padding:6px 6px;text-align:right;font-family:monospace;font-weight:700;">${_uNum(l.total).toFixed(2)}</td>
+              </tr>
+            `).join("")}
+            <tr style="background:#f1f5f9;font-weight:800;">
+              <td colspan="3" style="border:1px solid #cbd5e1;padding:6px 6px;text-align:right;">TOTAL</td>
+              <td style="border:1px solid #cbd5e1;padding:6px 5px;text-align:right;font-family:monospace;">${totalQty}</td>
+              <td style="border:1px solid #cbd5e1;padding:6px 5px;text-align:right;">—</td>
+              <td style="border:1px solid #cbd5e1;padding:6px 5px;text-align:right;font-family:monospace;">${taxableTotal.toFixed(2)}</td>
+              <td style="border:1px solid #cbd5e1;padding:6px 5px;text-align:right;">—</td>
+              <td style="border:1px solid #cbd5e1;padding:6px 5px;text-align:right;font-family:monospace;">${gstTotal.toFixed(2)}</td>
+              <td style="border:1px solid #cbd5e1;padding:6px 6px;text-align:right;font-family:monospace;">${grandTotal.toFixed(2)}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div style="display:flex;gap:12px;align-items:stretch;margin-bottom:12px;flex-wrap:wrap;">
+          <div style="flex:1;min-width:240px;border:1px solid #cbd5e1;border-radius:6px;padding:10px 12px;background:#f8fafc;">
+            <div style="font-size:10px;font-weight:800;color:#64748b;text-transform:uppercase;margin-bottom:4px;">Transfer Value In Words</div>
+            <div style="font-size:12px;font-weight:700;color:#0f172a;">${_uEsc(_uWords(grandTotal))}</div>
+            ${t.notes ? `<div style="margin-top:8px;padding-top:6px;border-top:1px dashed #cbd5e1;font-size:11px;color:#475569;"><b>Remarks:</b> ${_uEsc(t.notes)}</div>` : ""}
+          </div>
+          <div style="width:260px;border:1.5px solid #10263c;border-radius:6px;overflow:hidden;flex-shrink:0;">
+            <div style="display:flex;justify-content:space-between;padding:5px 10px;border-bottom:1px solid #cbd5e1;font-size:11px;"><span>Taxable Value</span><b style="font-family:monospace;">${_uFmt(taxableTotal)}</b></div>
+            ${isInterState
+              ? `<div style="display:flex;justify-content:space-between;padding:5px 10px;border-bottom:1px solid #cbd5e1;font-size:11px;"><span>IGST</span><b style="font-family:monospace;">${_uFmt(igst)}</b></div>`
+              : `<div style="display:flex;justify-content:space-between;padding:5px 10px;border-bottom:1px solid #cbd5e1;font-size:11px;"><span>CGST</span><b style="font-family:monospace;">${_uFmt(cgst)}</b></div>
+                 <div style="display:flex;justify-content:space-between;padding:5px 10px;border-bottom:1px solid #cbd5e1;font-size:11px;"><span>SGST</span><b style="font-family:monospace;">${_uFmt(sgst)}</b></div>`}
+            <div style="display:flex;justify-content:space-between;padding:7px 10px;background:#10263c;color:#ffffff;font-size:12px;font-weight:800;"><span>Grand Total</span><span style="font-family:monospace;">${_uFmt(grandTotal)}</span></div>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px;margin-top:26px;padding-top:10px;border-top:1px solid #cbd5e1;text-align:center;font-size:11px;color:#475569;">
+          <div style="border-top:1px solid #64748b;padding-top:4px;">Dispatched By</div>
+          <div style="border-top:1px solid #64748b;padding-top:4px;">Received By (Store)</div>
+          <div style="border-top:1px solid #64748b;padding-top:4px;">Authorized Signatory</div>
+        </div>
+      </div>
+    `;
+  }
+
+  function openUbitCustomPrintModal(title, html, docNo) {
+    const existing = document.getElementById("ubit-custom-doc-print-modal");
+    if (existing) existing.remove();
+    const wrap = document.createElement("div");
+    wrap.id = "ubit-custom-doc-print-modal";
+    wrap.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.72);display:flex;flex-direction:column;font-family:'Barlow','Inter',Arial,sans-serif;";
+    wrap.innerHTML = `
+      <div class="no-print" style="background:#10263c;color:#ffffff;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-shrink:0;">
+        <div style="font-size:13px;font-weight:800;letter-spacing:0.02em;min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${_uEsc(title || "Document Preview")}${docNo ? ` <span style="opacity:0.8;font-family:monospace;font-size:11.5px;">#${_uEsc(docNo)}</span>` : ""}</div>
+        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+          <button type="button" id="ubit-cdp-print-btn" style="background:#ffffff;color:#10263c;border:none;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;flex-shrink:0;">Print / Save PDF</button>
+          <button type="button" id="ubit-cdp-close-btn" style="background:transparent;color:#ffffff;border:1px solid rgba(255,255,255,0.35);border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;flex-shrink:0;">Close ✕</button>
+        </div>
+      </div>
+      <div id="ubit-cdp-viewport" style="flex:1;overflow:auto;background:#e2e8f0;padding:12px;display:flex;justify-content:center;align-items:flex-start;">
+        <div id="ubit-cdp-sizer" style="position:relative;flex-shrink:0;">
+          <div id="ubit-cdp-content" style="width:794px;transform-origin:top left;box-shadow:0 12px 32px rgba(15,23,42,0.18);background:#ffffff;">${html}</div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(wrap);
+    const applyScale = () => {
+      const vp = wrap.querySelector("#ubit-cdp-viewport");
+      const sz = wrap.querySelector("#ubit-cdp-sizer");
+      const ct = wrap.querySelector("#ubit-cdp-content");
+      if (!vp || !sz || !ct) return;
+      const availW = Math.max(280, vp.clientWidth - 24);
+      const scale = Math.min(1, availW / 794);
+      ct.style.transform = `scale(${scale})`;
+      sz.style.width = Math.ceil(794 * scale) + "px";
+      sz.style.height = Math.ceil(ct.scrollHeight * scale) + "px";
+    };
+    requestAnimationFrame(() => { applyScale(); setTimeout(applyScale, 120); });
+    const onResize = () => { if (!document.body.contains(wrap)) { window.removeEventListener("resize", onResize); return; } applyScale(); };
+    window.addEventListener("resize", onResize);
+    const closeBtn = wrap.querySelector("#ubit-cdp-close-btn");
+    if (closeBtn) closeBtn.onclick = () => { window.removeEventListener("resize", onResize); wrap.remove(); };
+    const printBtn = wrap.querySelector("#ubit-cdp-print-btn");
+    if (printBtn) printBtn.onclick = () => {
+      const w = window.open("", "_blank", "width=900,height=700");
+      if (!w) { window.print(); return; }
+      w.document.write(`<!doctype html><html><head><title>${_uEsc(title || "Print")}</title><style>@page{margin:10mm;}body{margin:0;padding:0;background:#fff;font-family:'Barlow','Inter',Arial,sans-serif;}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}</style></head><body>${html}</body></html>`);
+      w.document.close();
+      setTimeout(() => { w.focus(); w.print(); }, 250);
+    };
+  }
+
+  window.__ubitBuildManufactureReceiptHtml = buildUbitManufactureReceiptHtml;
+  window.__ubitBuildGodownTransferHtml = buildUbitGodownTransferHtml;
+  window.__ubitOpenCustomPrintModal = openUbitCustomPrintModal;
 }
 
 export {

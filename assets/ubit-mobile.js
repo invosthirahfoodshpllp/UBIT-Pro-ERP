@@ -627,6 +627,16 @@
     }
   }
 
+  function showAppSplash() {
+    const el = document.getElementById('mAppSplash');
+    if (el) el.classList.remove('hidden');
+  }
+
+  function hideAppSplash() {
+    const el = document.getElementById('mAppSplash');
+    if (el) el.classList.add('hidden');
+  }
+
   async function enterDemoMode() {
     state.isDemo = true;
     state.token = null;
@@ -635,23 +645,34 @@
     state.tab = 'home';
     state.navStack = [];
     document.getElementById('mobileLoginScreen').classList.add('hidden');
-    document.getElementById('mobileAppShell').classList.remove('hidden');
-    switchTab('home', true);
-    await syncNow(true);
+    showAppSplash();
+    try {
+      await syncNow(true);
+    } finally {
+      document.getElementById('mobileAppShell').classList.remove('hidden');
+      switchTab('home', true);
+      hideAppSplash();
+    }
     startBackgroundSync();
     showToast('Demo Mode Active');
   }
 
   async function enterAppShell(options) {
     document.getElementById('mobileLoginScreen').classList.add('hidden');
-    document.getElementById('mobileAppShell').classList.remove('hidden');
     state.navStack = [];
     if (!state.isDemo && isSuperAdmin(state.user) && !(options && options.stayInErp)) {
       state.tab = 'admin';
     } else if (!state.tab || state.tab === 'admin') {
       state.tab = 'home';
     }
-    await syncNow(true);
+    showAppSplash();
+    try {
+      await syncNow(true);
+    } finally {
+      document.getElementById('mobileAppShell').classList.remove('hidden');
+      renderCurrentTab();
+      hideAppSplash();
+    }
     startBackgroundSync();
   }
 
@@ -1305,7 +1326,7 @@
                   <span class="m-pill cat">${esc(p.partyType || p.type || 'Customer')}</span>
                 </div>
                 <div style="text-align:right;flex-shrink:0;padding-left:6px;">
-                  <div class="m-metric-lbl" style="color:${lblColor};font-size:10.5px;">${bal >= 0 ? "You'll Get" : "You'll Give"}</div>
+                  <div class="m-metric-lbl" style="color:${lblColor};font-size:10.5px;">${bal >= 0 ? "Receivable" : "Payable"}</div>
                   <div class="m-metric-val" style="color:${balColor};font-size:14px;font-weight:800;">${fmtMoney(Math.abs(bal))}</div>
                 </div>
               </div>
@@ -1372,14 +1393,42 @@
     const bankBal = banks.reduce((s, b) => s + toNum(b.balance ?? b.openingBalance ?? 0), 0);
     const cashBal = toNum((c.cashInHand && c.cashInHand.balance) ?? c.cashBalance ?? 0);
 
+    const stockValue = (c.items || []).filter(i => i && !i.isDeleted).reduce((sum, it) => {
+      const qty = Math.max(0, toNum(it.stock ?? it.openingStock ?? 0));
+      const rate = toNum(it.purchasePrice || it.salePrice || 0);
+      return sum + (qty * rate);
+    }, 0);
+
+    // Same-period Financial Year comparison (Apr 1 -> today vs previous FY same period)
+    const fyStartYear = curMonth >= 3 ? curYear : curYear - 1;
+    const curFyStart = new Date(fyStartYear, 3, 1, 0, 0, 0, 0);
+    const curFyEnd = new Date(curYear, curMonth, now.getDate(), 23, 59, 59, 999);
+    const prevFyStart = new Date(fyStartYear - 1, 3, 1, 0, 0, 0, 0);
+    const prevFyEnd = new Date(curYear - 1, curMonth, now.getDate(), 23, 59, 59, 999);
+    const sumRange = (arr, startDt, endDt) => arr.reduce((acc, x) => {
+      const dt = parseMobileDate(x.date || x.createdAt);
+      if (!isNaN(dt.getTime()) && dt >= startDt && dt <= endDt) {
+        return acc + toNum(x.totalAmount || x.amount || x.grandTotal || 0);
+      }
+      return acc;
+    }, 0);
+    const curFySale = sumRange(txns, curFyStart, curFyEnd);
+    const prevFySale = sumRange(txns, prevFyStart, prevFyEnd);
+    const totalFySale = curFySale + prevFySale;
+    const curFyPct = totalFySale > 0 ? Math.round((curFySale / totalFySale) * 100) : 0;
+    const prevFyPct = totalFySale > 0 ? Math.round((prevFySale / totalFySale) * 100) : 0;
+    const yoyDiffPct = prevFySale > 0 ? Math.round(((curFySale - prevFySale) / prevFySale) * 100) : (curFySale > 0 ? 100 : 0);
+    const curFyLabel = `FY ${String(fyStartYear).slice(-2)}-${String(fyStartYear + 1).slice(-2)}`;
+    const prevFyLabel = `FY ${String(fyStartYear - 1).slice(-2)}-${String(fyStartYear).slice(-2)}`;
+
     return `
       <div class="m-kpi-grid">
         <div class="m-kpi-card">
-          <div class="m-kpi-head">You'll Get</div>
+          <div class="m-kpi-head">Receivable</div>
           <div class="m-kpi-amount">${fmtMoney(youGet)}</div>
         </div>
         <div class="m-kpi-card">
-          <div class="m-kpi-head">You'll Give</div>
+          <div class="m-kpi-head">Payable</div>
           <div class="m-kpi-amount">${fmtMoney(youGive)}</div>
         </div>
       </div>
@@ -1420,20 +1469,31 @@
         </div>
       </div>
 
-      <div class="m-card">
-        <div class="m-card-title">
-          <span>Cash & Bank</span>
-          <button type="button" style="border:none;background:none;color:#0f172a;font-weight:700;font-size:13px;cursor:pointer;text-decoration:underline;" onclick="UbitMobile.openCashBank()">See All</button>
-        </div>
-        <div class="m-kpi-grid" style="margin-bottom:0;">
-          <button type="button" class="m-cb-tile" onclick="UbitMobile.openCashInHand()">
-            <div class="m-metric-lbl">Cash In-Hand ›</div>
-            <div class="m-metric-val">${fmtMoney(cashBal)}</div>
-          </button>
-          <button type="button" class="m-cb-tile" onclick="UbitMobile.openBankAccounts()">
-            <div class="m-metric-lbl">Bank Balance ›</div>
-            <div class="m-metric-val">${fmtMoney(bankBal)}</div>
-          </button>
+      <div class="m-kpi-grid">
+        <button type="button" class="m-kpi-card" style="text-align:left;cursor:pointer;" onclick="UbitMobile.openCashInHand()">
+          <div class="m-kpi-head">Cash In-Hand ›</div>
+          <div class="m-kpi-amount">${fmtMoney(cashBal)}</div>
+        </button>
+        <button type="button" class="m-kpi-card" style="text-align:left;cursor:pointer;" onclick="UbitMobile.openBankAccounts()">
+          <div class="m-kpi-head">Bank Balance ›</div>
+          <div class="m-kpi-amount">${fmtMoney(bankBal)}</div>
+        </button>
+      </div>
+
+      <div class="m-kpi-grid">
+        <button type="button" class="m-kpi-card" style="text-align:left;cursor:pointer;min-width:0;" onclick="UbitMobile.switchTab('items')">
+          <div class="m-kpi-head" style="white-space:nowrap;">Stock In-Hand Value</div>
+          <div class="m-kpi-amount" style="white-space:nowrap;font-size:clamp(13px,3.7vw,17px);">${fmtMoney(stockValue)}</div>
+        </button>
+        <div class="m-kpi-card" style="display:flex;flex-direction:column;justify-content:space-between;min-width:0;">
+          <div class="m-kpi-head" style="justify-content:space-between;gap:4px;">
+            <span style="white-space:nowrap;">FY Comparison</span>
+            <span style="font-size:11px;font-weight:800;color:${yoyDiffPct >= 0 ? '#039855' : '#d92d20'};white-space:nowrap;">${yoyDiffPct >= 0 ? '↑' : '↓'} ${Math.abs(yoyDiffPct)}%</span>
+          </div>
+          <div style="display:flex;align-items:baseline;justify-content:space-between;gap:4px;margin-top:4px;font-size:10.5px;">
+            <span style="color:#64748b;white-space:nowrap;">${prevFyLabel}: <b style="color:#0f172a;">${prevFyPct}%</b></span>
+            <span style="color:#64748b;white-space:nowrap;">${curFyLabel}: <b style="color:#0f172a;">${curFyPct}%</b></span>
+          </div>
         </div>
       </div>
     `;
@@ -4418,7 +4478,6 @@
                 ${b.accountNumber ? 'A/C: ' + esc(b.accountNumber) : 'Account'} ${b.ifsc || b.ifscCode ? '• IFSC: ' + esc(b.ifsc || b.ifscCode) : ''}
                 ${b.upiId ? '<br/>UPI: ' + esc(b.upiId) : ''}
               </div>
-              ${!isPrimary ? `<button type="button" class="m-set-primary-btn" onclick="event.stopPropagation();UbitMobile.setDefaultBankAccount('${esc(b.id)}')">Set Primary</button>` : ''}
             </div>
           </div>
         `;
@@ -4501,7 +4560,6 @@
         <div class="m-card">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
             <div style="font-size:15px;font-weight:800;color:#0f172a;">${esc(bName)}${isDefaultBank ? '<span class="m-primary-badge">Primary</span>' : ''}</div>
-            ${!isDefaultBank ? `<button type="button" class="m-set-primary-btn" onclick="UbitMobile.setDefaultBankAccount('${esc(bank.id)}')">Set Primary</button>` : ''}
           </div>
           <div style="font-size:11px;color:#475569;margin-top:3px;line-height:1.45;">
             ${acNo ? `A/C No: <b>${esc(acNo)}</b>` : 'Account No: -'}
@@ -4789,7 +4847,7 @@
     const pCode = getPartyCode(p);
     const balLabel = Math.abs(bal) < 0.005
       ? `Balance Clear: ${fmtMoney(0)}`
-      : (bal > 0 ? `You'll Get: ${fmtMoney(bal)}` : `You'll Give: ${fmtMoney(Math.abs(bal))}`);
+      : (bal > 0 ? `Receivable: ${fmtMoney(bal)}` : `Payable: ${fmtMoney(Math.abs(bal))}`);
     const creditTxt = toNum(p.creditLimit) > 0 ? `Credit Limit: ${fmtMoney(p.creditLimit)}` : 'No Credit Limit Set';
 
     let txns = getAllTransactions().filter(t => t.partyId === id || t.fromPartyId === id || t.toPartyId === id || (p.name && t.partyName === p.name));
@@ -5361,12 +5419,41 @@
   function openGodownManagement() {
     const c = state.company || {};
     const gds = (c.godowns || []).filter(g => g && !g.isDeleted);
+    const transfers = (c.stockTransfers || []).filter(t => t && !t.isDeleted);
     openFullModal('Godown Management', `
       <div class="m-card">
         <div class="m-card-title"><span>Godowns (${gds.length})</span></div>
         ${gds.map(g => `<div class="m-menu-row"><span class="m-menu-left">${esc(g.name || 'Main Godown')}</span><span style="font-size:11px;color:#64748b;">${esc(g.location || 'Primary')}</span></div>`).join('') || '<div style="color:#64748b;">Default Main Godown active.</div>'}
       </div>
+      <div class="m-card" style="margin-top:10px;">
+        <div class="m-card-title"><span>Godown Transfers (${transfers.length})</span></div>
+        ${transfers.map(t => `
+          <div class="m-txn-card" style="margin:8px 0;">
+            <div class="m-txn-top">
+              <div class="m-txn-party">${esc(t.challanNo || t.transferNo || 'Transfer')}</div>
+              <div class="m-txn-ref">${fmtDate(t.date)}</div>
+            </div>
+            <div style="font-size:11.5px;color:#475569;margin-top:4px;">${esc(t.fromGodown || '-')} → ${esc(t.toGodown || '-')}</div>
+            <div style="font-size:11px;color:#64748b;margin-top:2px;">${esc(t.itemName || (t.items && t.items.length ? t.items.length + ' item(s)' : '-'))}${t.vehicleNo ? ' • Veh: ' + esc(t.vehicleNo) : ''}${t.ewayBillNo ? ' • E-Way: ' + esc(t.ewayBillNo) : ''}</div>
+            <button type="button" class="m-action-pill" style="margin-top:8px;width:100%;" onclick="UbitMobile.printGodownTransfer('${esc(t.id || t.challanNo || '')}')">Print Transfer Challan</button>
+          </div>
+        `).join('') || '<div style="color:#64748b;font-size:12px;">No stock transfers recorded.</div>'}
+      </div>
     `);
+  }
+
+  function printGodownTransfer(transferId) {
+    const c = state.company || {};
+    const t = (c.stockTransfers || []).find(x => x && (x.id === transferId || x.challanNo === transferId));
+    if (!t) { showToast('Transfer not found'); return; }
+    if (typeof window.__ubitBuildGodownTransferHtml !== 'function') {
+      showToast('Print engine loading...');
+      return;
+    }
+    const html = window.__ubitBuildGodownTransferHtml(t, c);
+    if (typeof window.__ubitOpenCustomPrintModal === 'function') {
+      window.__ubitOpenCustomPrintModal('Godown Transfer Challan', html, t.challanNo || t.transferNo || '');
+    }
   }
 
   function openManufacture() {
@@ -5374,10 +5461,29 @@
     const list = (c.manufactureEntries || []).filter(m => m && !m.isDeleted);
     openFullModal('Manufacture / BOM', list.map(m => `
       <div class="m-txn-card">
-        <div class="m-txn-top"><div class="m-txn-party">${esc(m.productName || m.itemName || 'Finished Good')}</div><div class="m-txn-ref">${fmtDate(m.date)}</div></div>
-        <div style="font-size:11px;color:#64748b;margin-top:4px;">Qty Produced: ${Number(m.qty || m.quantity || 0)}</div>
+        <div class="m-txn-top">
+          <div class="m-txn-party">${esc(m.retailItemName || m.productName || m.itemName || 'Finished Good')}</div>
+          <div class="m-txn-ref">${esc(m.entryNo || '')}<br/>${fmtDate(m.date)}</div>
+        </div>
+        <div style="font-size:11.5px;color:#475569;margin-top:4px;">Produced: <b>${Number(m.retailQty || m.qty || m.quantity || 0)} ${esc(m.retailUnit || 'PCS')}</b> &nbsp;•&nbsp; Total: <b>${fmtMoney(m.totalCost || 0)}</b></div>
+        <div style="font-size:11px;color:#64748b;margin-top:2px;">Per Pc Value: <b>${fmtMoney(m.avgCostPerPcs || 0)}</b> &nbsp;•&nbsp; Godown: ${esc(m.godown || 'Main Godown')}</div>
+        <button type="button" class="m-action-pill" style="margin-top:8px;width:100%;" onclick="UbitMobile.printManufactureReceipt('${esc(m.id || m.entryNo || '')}')">Print Manufacture Receipt</button>
       </div>
     `).join('') || '<div class="m-card">No manufacturing entries recorded.</div>');
+  }
+
+  function printManufactureReceipt(entryId) {
+    const c = state.company || {};
+    const m = (c.manufactureEntries || []).find(x => x && (x.id === entryId || x.entryNo === entryId));
+    if (!m) { showToast('Manufacture entry not found'); return; }
+    if (typeof window.__ubitBuildManufactureReceiptHtml !== 'function') {
+      showToast('Print engine loading...');
+      return;
+    }
+    const html = window.__ubitBuildManufactureReceiptHtml(m, c);
+    if (typeof window.__ubitOpenCustomPrintModal === 'function') {
+      window.__ubitOpenCustomPrintModal('Manufacture Receipt', html, m.entryNo || '');
+    }
   }
 
   function openLoanAccounts() {
@@ -6186,17 +6292,8 @@
 
   function openSettings() {
     const exp = getLicenseExpiryInfo(state.user);
-    const c = state.company || {};
-    const compMeta = c.meta || c;
-    const curTplId = compMeta.templateId || compMeta.invoiceTemplate || c.templateId || c.invoiceTemplate || 'gst_template_1';
-    const tpls = (window.UbitMobileInvoice && typeof window.UbitMobileInvoice.getTemplates === 'function') ? window.UbitMobileInvoice.getTemplates() : [];
-    const curTplName = (tpls.find(x => x.id === curTplId) || {}).name || curTplId;
     openFullModal('Mobile & Sync Settings', `
       <div class="m-card">
-        <button type="button" class="m-menu-row" onclick="UbitMobile.openInvoiceDesigner()">
-          <span class="m-menu-left">Invoice Design</span>
-          <span style="font-size:12px;color:#475569;font-weight:600;">${esc(curTplName)} ›</span>
-        </button>
         <div class="m-menu-row"><span>User ID</span><b>${esc(state.user ? state.user.username : 'Demo')}</b></div>
         <div class="m-menu-row"><span>License Type</span><b>${esc((state.user && state.user.licenseType) || 'desktop_mobile')}</b></div>
         <div class="m-menu-row"><span>License Expiry</span><b style="color:${exp.color};font-size:12px;">${esc(exp.text)}</b></div>
@@ -6533,7 +6630,9 @@
     openAddCompanyForm,
     submitAddCompanyForm,
     openGodownManagement,
+    printGodownTransfer,
     openManufacture,
+    printManufactureReceipt,
     openLoanAccounts,
     openImportExport,
     openTallyExport,
