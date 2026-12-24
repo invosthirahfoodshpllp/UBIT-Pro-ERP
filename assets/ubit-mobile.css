@@ -1403,6 +1403,15 @@ body.m-modal-open .m-content {
   text-align: left;
   box-shadow: var(--shadow-card);
 }
+.m-cb-card > div:first-child {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.m-cb-card > div:last-child,
+.m-cb-card b {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
 
 .m-cb-card:active {
   background: #f8fafc;
@@ -1894,6 +1903,11 @@ body.m-modal-open .m-content {
   margin-top: 8px;
   padding-top: 2px;
   background: transparent;
+}
+.m-inv-fullscreen-wrap .m-pdf-actions-bar button {
+  white-space: nowrap;
+  font-size: 12px;
+  padding: 10px 6px;
 }
 .m-inv-preview-sizer {
   position: relative;

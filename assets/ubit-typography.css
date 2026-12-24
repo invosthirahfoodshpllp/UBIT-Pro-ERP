@@ -222,6 +222,12 @@ code, pre, kbd, samp {
    GLOBAL TAILWIND & UI TEXT UTILITY SCALING (+1px across all elements)
    "all the text is small just keep all the font and size just increa all the current size to +1"
    ========================================================================== */
+.ubit-kpi-label {
+  font-size: 12px !important;
+  letter-spacing: 0.02em !important;
+  line-height: 1.3 !important;
+}
+
 .text-xs:where(:not(:is(.printable-invoice-wrapper, .ubit-invoice-outer-box, .ubit-doc-outer-box, #ubit-thermal-preview-root) .text-xs)) { font-size: 13px !important; }
 .text-sm:where(:not(:is(.printable-invoice-wrapper, .ubit-invoice-outer-box, .ubit-doc-outer-box, #ubit-thermal-preview-root) .text-sm)) { font-size: 15px !important; }
 .text-base:where(:not(:is(.printable-invoice-wrapper, .ubit-invoice-outer-box, .ubit-doc-outer-box, #ubit-thermal-preview-root) .text-base)) { font-size: 17px !important; }

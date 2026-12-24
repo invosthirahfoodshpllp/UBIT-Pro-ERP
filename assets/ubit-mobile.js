@@ -3811,9 +3811,9 @@
             </div>
           </div>
           <div class="m-pdf-actions-bar no-print">
-            <button type="button" class="m-web-btn-cancel" style="flex:1;" onclick="UbitMobile.downloadTxnPdf('${esc(t.id)}','${esc(type)}','${esc(overrideDocType || '')}')">Download PDF</button>
-            <button type="button" class="m-web-btn-cancel" style="flex:1;" onclick="UbitMobile.shareTxn('${esc(t.id)}','${esc(type)}','${esc(overrideDocType || '')}')">Share PDF</button>
-            <button type="button" class="m-web-btn-save" style="flex:1;" onclick="UbitMobile.printCurrentInvoicePreview()">Print</button>
+            <button type="button" class="m-web-btn-cancel" style="flex:1;white-space:nowrap;font-size:12px;padding:10px 6px;" onclick="UbitMobile.downloadTxnPdf('${esc(t.id)}','${esc(type)}','${esc(overrideDocType || '')}')">Download PDF</button>
+            <button type="button" class="m-web-btn-cancel" style="flex:1;white-space:nowrap;font-size:12px;padding:10px 6px;" onclick="UbitMobile.shareTxn('${esc(t.id)}','${esc(type)}','${esc(overrideDocType || '')}')">Share PDF</button>
+            <button type="button" class="m-web-btn-save" style="flex:1;white-space:nowrap;font-size:12px;padding:10px 6px;" onclick="UbitMobile.printCurrentInvoicePreview()">Print</button>
           </div>
         </div>
       `);
@@ -4338,22 +4338,22 @@
     const cashBal = toNum((c.cashInHand && c.cashInHand.balance) ?? c.cashBalance ?? 0);
     openFullModal('Cash & Bank', `
       <button type="button" class="m-cb-card" onclick="UbitMobile.openCashInHand()">
-        <div>
-          <div style="font-size:14px;font-weight:700;color:#0f172a;">Cash In-Hand</div>
-          <div style="font-size:11px;color:#64748b;margin-top:2px;">Tap to view cash transactions</div>
+        <div style="min-width:0;flex:1;">
+          <div style="font-size:14px;font-weight:700;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Cash In-Hand</div>
+          <div style="font-size:11px;color:#64748b;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Tap to view cash transactions</div>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;">
-          <b style="font-size:14px;color:#0f172a;">${fmtMoney(cashBal)}</b>
+        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;white-space:nowrap;">
+          <b style="font-size:14px;color:#0f172a;white-space:nowrap;">${fmtMoney(cashBal)}</b>
           <span style="font-size:16px;color:#64748b;">›</span>
         </div>
       </button>
       <button type="button" class="m-cb-card" onclick="UbitMobile.openBankAccounts()">
-        <div>
-          <div style="font-size:14px;font-weight:700;color:#0f172a;">Bank Accounts</div>
-          <div style="font-size:11px;color:#64748b;margin-top:2px;">${banks.length} bank account${banks.length === 1 ? '' : 's'} • Tap to view all banks</div>
+        <div style="min-width:0;flex:1;">
+          <div style="font-size:14px;font-weight:700;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Bank Accounts</div>
+          <div style="font-size:11px;color:#64748b;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${banks.length} bank${banks.length === 1 ? '' : 's'} • Tap to view all</div>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;">
-          <b style="font-size:14px;color:#0f172a;">${fmtMoney(bankBal)}</b>
+        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;white-space:nowrap;">
+          <b style="font-size:14px;color:#0f172a;white-space:nowrap;">${fmtMoney(bankBal)}</b>
           <span style="font-size:16px;color:#64748b;">›</span>
         </div>
       </button>
@@ -4821,10 +4821,10 @@
       <div class="m-full-body">
         <div class="m-party-summary-card">
           <div class="m-party-summary-top">
-            <div style="min-width:0;">
-              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                ${pCode ? `<span class="m-party-code-badge">Code: ${esc(pCode)}</span>` : ''}
-                <span style="font-size:14px;font-weight:700;color:#0f172a;word-break:break-word;">${esc(p.name)}</span>
+            <div style="min-width:0;flex:1;">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:nowrap;min-width:0;">
+                ${pCode ? `<span class="m-party-code-badge" style="flex-shrink:0;white-space:nowrap;">Code: ${esc(pCode)}</span>` : ''}
+                <span style="font-size:14px;font-weight:700;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;">${esc(p.name)}</span>
               </div>
               ${p.gstin ? `<div style="font-size:11px;color:#64748b;margin-top:2px;font-family:monospace;">GSTIN: ${esc(p.gstin)}</div>` : ''}
               ${p.phone
@@ -5597,8 +5597,8 @@
     openFullModal(it.name || 'Item Details', `
       <div class="m-card">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px;">
-          <div>
-            <div style="font-size:16px;font-weight:800;color:#0f172a;">${esc(it.name)}</div>
+          <div style="min-width:0;flex:1;">
+            <div style="font-size:15px;font-weight:800;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(it.name)}</div>
             <div style="font-size:11px;color:#64748b;margin-top:2px;">
               ${it.code || it.itemCode ? 'Code: ' + esc(it.code || it.itemCode) + ' • ' : ''}
               ${it.category ? esc(it.category) + ' • ' : ''}
