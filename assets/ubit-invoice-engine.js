@@ -1031,7 +1031,7 @@ function renderUbitThermalDesign(templateId, invoice, company, bankAccount, qrUr
           },
           children: [
             n.jsx("div", { style: { fontSize: spec.microFontPx + "px", fontWeight: "800", color: pal.accentDark }, children: "INWARD VOUCHER" }),
-            n.jsx("div", { style: { fontSize: spec.microFontPx + "px", color: pal.mutedInk, marginTop: "2px" }, children: "Checked & Verified" })
+            null
           ]
         }) : n.jsxs("div", {
           style: {
@@ -1362,7 +1362,7 @@ function renderUbitUnifiedDesign(templateId, invoice, company, bankAccount, qrUr
             }),
             n.jsx("div", {
               style: { fontSize: spec.smallFontPx + "px", fontWeight: "600", color: pal.mutedInk },
-              children: "Checked & Verified"
+              children: ""
             })
           ]
         })
@@ -1413,7 +1413,7 @@ function renderUbitUnifiedDesign(templateId, invoice, company, bankAccount, qrUr
                 }),
                 n.jsx("div", {
                   style: { fontSize: spec.microFontPx + "px", fontWeight: "600", color: pal.mutedInk, marginTop: "4px" },
-                  children: "Checked & Verified"
+                  children: ""
                 })
               ]
             }) : n.jsxs("div", {
@@ -2765,7 +2765,7 @@ if (typeof window !== "undefined") {
       <div style="width:100%;max-width:794px;margin:0 auto;background:#ffffff;color:#0f172a;font-family:'Barlow','Inter',Arial,sans-serif;border:1.5px solid #10263c;box-sizing:border-box;padding:18px;font-size:12px;line-height:1.4;">
         <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #10263c;padding-bottom:10px;margin-bottom:12px;">
           <div style="font-size:18px;font-weight:900;letter-spacing:0.04em;color:#10263c;">MANUFACTURE RECEIPT</div>
-          <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#475569;letter-spacing:0.06em;">Production / Conversion Voucher</div>
+          
         </div>
 
         <div style="display:flex;justify-content:space-between;gap:14px;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid #cbd5e1;">
@@ -2941,7 +2941,7 @@ if (typeof window !== "undefined") {
       <div style="width:100%;max-width:794px;margin:0 auto;background:#ffffff;color:#0f172a;font-family:'Barlow','Inter',Arial,sans-serif;border:1.5px solid #10263c;box-sizing:border-box;padding:18px;font-size:12px;line-height:1.4;">
         <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #10263c;padding-bottom:10px;margin-bottom:12px;">
           <div style="font-size:18px;font-weight:900;letter-spacing:0.04em;color:#10263c;">GODOWN TRANSFER CHALLAN</div>
-          <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#475569;letter-spacing:0.06em;">Rule 55 — Stock Transfer Bill</div>
+          
         </div>
 
         <div style="display:flex;justify-content:space-between;gap:14px;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid #cbd5e1;">

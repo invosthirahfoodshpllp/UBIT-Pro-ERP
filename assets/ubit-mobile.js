@@ -4396,7 +4396,7 @@
       <button type="button" class="m-cb-card" onclick="UbitMobile.openCashInHand()">
         <div style="min-width:0;flex:1;">
           <div style="font-size:14px;font-weight:700;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Cash In-Hand</div>
-          <div style="font-size:11px;color:#64748b;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Tap to view cash transactions</div>
+          
         </div>
         <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;white-space:nowrap;">
           <b style="font-size:14px;color:#0f172a;white-space:nowrap;">${fmtMoney(cashBal)}</b>
@@ -4406,7 +4406,7 @@
       <button type="button" class="m-cb-card" onclick="UbitMobile.openBankAccounts()">
         <div style="min-width:0;flex:1;">
           <div style="font-size:14px;font-weight:700;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Bank Accounts</div>
-          <div style="font-size:11px;color:#64748b;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${banks.length} bank${banks.length === 1 ? '' : 's'} • Tap to view all</div>
+          <div style="font-size:11px;color:#64748b;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${banks.length} bank${banks.length === 1 ? '' : 's'}</div>
         </div>
         <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;white-space:nowrap;">
           <b style="font-size:14px;color:#0f172a;white-space:nowrap;">${fmtMoney(bankBal)}</b>

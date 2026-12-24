@@ -5204,7 +5204,7 @@ function getCompanyData(companyOverride) { return window.__ubitGetCompanyData ? 
       ? ('<div class="ubit-footer-shell ubit-purchase-inward-footer" style="border:1px solid #e2e8f0;border-radius:6px;background:#f8fafc;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;">' +
           '<div style="display:flex;align-items:center;gap:10px;">' +
             '<span style="padding:5px 10px;background:#ffffff;border:1px dashed #94a3b8;border-radius:4px;font-size:10px;font-weight:800;color:#0f172a;text-transform:uppercase;letter-spacing:0.04em;">INWARD VOUCHER</span>' +
-            '<span style="font-size:9.5px;font-weight:600;color:#475569;">Checked & Verified</span>' +
+            '<span style="font-size:9.5px;font-weight:600;color:#475569;"></span>' +
           '</div>' +
           '<div style="font-size:9.5px;color:#334155;">Payment Mode: <strong>' + paymentMode + '</strong></div>' +
         '</div>')
