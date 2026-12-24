@@ -253,10 +253,10 @@
   async function fetchCloudJson(relPath) {
     const gh = getGithubConfig();
     const cleanPath = String(relPath || '').replace(/^\/+/, '');
-    if (gh.owner && gh.repo) {
+    // Only call GitHub REST API when a token is configured to avoid anonymous 403/429 rate limits
+    if (gh.owner && gh.repo && gh.token) {
       try {
-        const hdrs = { Accept: 'application/vnd.github+json' };
-        if (gh.token) hdrs.Authorization = 'Bearer ' + gh.token;
+        const hdrs = { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + gh.token };
         const url = 'https://api.github.com/repos/' + encodeURIComponent(gh.owner) + '/' +
           encodeURIComponent(gh.repo) + '/contents/' + cleanPath + '?ref=' +
           encodeURIComponent(gh.branch || 'main') + '&_t=' + Date.now();

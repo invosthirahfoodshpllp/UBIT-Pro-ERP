@@ -1056,9 +1056,24 @@
         const hasCloudUsers = !!(cloudSys && Array.isArray(cloudSys.users) && cloudSys.users.length > 0);
         const embeddedUsers = getEmbeddedRegistryUsers();
         if (hasCloudUsers) {
-          // GitHub Cloud data/system.json is authoritative; never let stale localStorage overwrite it
           gathered = mergeUsersLists(embeddedUsers, cloudSys.users);
-          // Clear stale deleted-user tombstones if the server still has them unless we just deleted locally in this session
+          // When no GitHub PAT is configured, preserve users added/edited locally in this browser across reloads
+          const ghCfg = getGithubConfig();
+          if (!ghCfg || !ghCfg.token) {
+            try {
+              const rawLocal = localStorage.getItem(SYSTEM_KEY);
+              if (rawLocal) {
+                const parsedLocal = JSON.parse(rawLocal);
+                if (Array.isArray(parsedLocal.users) && parsedLocal.users.length > 0) {
+                  gathered = mergeUsersLists(gathered, parsedLocal.users);
+                }
+              }
+            } catch (e) {}
+            const deletedSetLocal = new Set(getDeletedUsernames());
+            if (deletedSetLocal.size > 0) {
+              gathered = gathered.filter(u => u && u.username && !deletedSetLocal.has(u.username.toLowerCase()));
+            }
+          }
         } else {
           if (embeddedUsers.length > 0) {
             gathered = mergeUsersLists(gathered, embeddedUsers);

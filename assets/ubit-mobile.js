@@ -1681,6 +1681,7 @@
 
   function closeFullModal() {
     const m = document.getElementById('mFullModal');
+    if (m) m.dataset.invDesignerOpen = '0';
     if (state.modalStack.length > 0) {
       const prev = state.modalStack.pop();
       if (prev && typeof prev.restore === 'function') {
@@ -2518,6 +2519,11 @@
                 <label class="m-web-label">Shipping Address</label>
                 <input type="text" id="mTxnShipAddr" class="m-web-input" value="${esc(existing ? (existing.shippingAddress || '') : '')}" placeholder="Leave blank if same as billing address" />
               </div>
+              ${['Sale Invoice', 'Sale Order', 'Delivery Challan', 'Credit Note', 'Sale Return'].includes(txnType) ? `
+              <div style="margin-top:8px;">
+                <label class="m-web-label">Vehicle No</label>
+                <input type="text" id="mTxnVehicleNo" class="m-web-input" value="${esc(existing ? (existing.vehicleNo || existing.vehicleNumber || '') : '')}" placeholder="e.g. TN-30-AB-1234" />
+              </div>` : ''}
             </div>
           </div>
 
@@ -3281,6 +3287,8 @@
       rec.paymentMode = mode;
       rec.marketingStaff = (document.getElementById('mTxnMarketingStaff')?.value || '').trim();
       rec.ewayBillNo = (document.getElementById('mTxnEwayBill')?.value || '').trim();
+      const vehEl = document.getElementById('mTxnVehicleNo');
+      if (vehEl) rec.vehicleNo = vehEl.value.trim();
       rec.poNumber = (document.getElementById('mTxnPoNo')?.value || '').trim();
       rec.placeOfSupply = (document.getElementById('mTxnPlaceSupply')?.value || '').trim();
       rec.shippingAddress = (document.getElementById('mTxnShipAddr')?.value || '').trim();
@@ -3871,6 +3879,17 @@
         if (found) {
           found.isDeleted = true;
           found.deletedAt = new Date().toISOString();
+          // Reverse Cash/Bank drawer impact on delete
+          const kl = String(k).toLowerCase();
+          const pMode = found.paymentMode || found.paymentType || found.billType || '';
+          const paidAmt = toNum(found.paidAmount ?? found.receivedAmount ?? (kl === 'expenses' || kl === 'paymentsin' || kl === 'paymentsout' ? (found.grandTotal ?? found.totalAmount ?? found.amount ?? 0) : 0));
+          if (paidAmt > 0 && pMode && String(pMode).toLowerCase() !== 'credit') {
+            if (kl === 'expenses' || kl === 'paymentsout' || kl === 'purchases') {
+              applyCashBankDelta(c, pMode, paidAmt, true);
+            } else if (kl === 'paymentsin' || kl === 'sales') {
+              applyCashBankDelta(c, pMode, paidAmt, false);
+            }
+          }
           break;
         }
       }
@@ -5652,6 +5671,9 @@
       templateId: compMeta.templateId || compMeta.invoiceTemplate || c.templateId || c.invoiceTemplate || 'gst_template_1',
       paperSize: compMeta.paperSize || c.paperSize || 'A4',
       orientation: compMeta.orientation || c.orientation || 'portrait',
+      hideEWayBill: Boolean(compMeta.hideEWayBill),
+      hideEInvoice: Boolean(compMeta.hideEInvoice),
+      hideVehicleNo: Boolean(compMeta.hideVehicleNo),
       showAckSlip: compMeta.showAckSlip !== false,
       hideAckSaleOrder: Boolean(compMeta.hideAckSaleOrder),
       hideAckCreditNote: Boolean(compMeta.hideAckCreditNote),
@@ -5667,11 +5689,19 @@
     const templates = (window.UbitMobileInvoice && typeof window.UbitMobileInvoice.getTemplates === 'function')
       ? window.UbitMobileInvoice.getTemplates()
       : [{ id: 'gst_template_1', name: 'Invoice Design 1', sub: 'Classic Standard' }];
-    const sampleTxn = getAllTransactions().find(x => String(x._type || '').toLowerCase().includes('sale')) || {
+    const _rawSampleTxn = getAllTransactions().find(x => String(x._type || '').toLowerCase().includes('sale'));
+    const sampleTxn = _rawSampleTxn ? Object.assign({}, _rawSampleTxn, {
+      vehicleNo: _rawSampleTxn.vehicleNo || _rawSampleTxn.vehicleNumber || 'TN-30-AB-1234',
+      ewayBillNo: _rawSampleTxn.ewayBillNo || '241009876543',
+      marketingPerson: _rawSampleTxn.marketingPerson || _rawSampleTxn.marketingStaff || 'Rajesh K'
+    }) : {
       id: 'sample_preview',
       invoiceNo: 'INV/26-27/001',
       date: new Date().toISOString().slice(0, 10),
       partyName: 'Sample Customer Pvt Ltd',
+      vehicleNo: 'TN-30-AB-1234',
+      ewayBillNo: '241009876543',
+      marketingPerson: 'Rajesh K',
       items: [{ name: 'Sample Product', hsn: '8471', qty: 2, unit: 'NOS', price: 1000, gstRate: 18, total: 2360 }],
       subTotal: 2000,
       cgstTotal: 180,
@@ -5695,7 +5725,9 @@
       <button type="button" class="m-inv-tpl-chip ${tpl.id === d.templateId ? 'active' : ''}" onclick="UbitMobile.setInvDraftField('templateId','${esc(tpl.id)}')">${esc(tpl.name.replace('Invoice ', ''))}</button>
     `).join('');
 
-    openFullModal('Invoice Design', `
+    const _invModalEl = document.getElementById('mFullModal');
+    const _invAlreadyOpen = _invModalEl && !_invModalEl.classList.contains('hidden') && _invModalEl.dataset.invDesignerOpen === '1';
+    const _invBodyHtml = `
       <div class="m-card">
         <div class="m-card-title"><span>Select Default Design</span></div>
         <div class="m-inv-tpl-bar" style="padding:4px 0 8px;">${tplHtml}</div>
@@ -5722,6 +5754,10 @@
           <label class="m-filter-row" style="padding:6px 0;"><span>Hide Ack on Credit Note</span><input type="checkbox" style="width:17px;height:17px;accent-color:#0f172a;" ${d.hideAckCreditNote ? 'checked' : ''} onchange="UbitMobile.setInvDraftField('hideAckCreditNote', this.checked)" /></label>
           <label class="m-filter-row" style="padding:6px 0;"><span>Hide Ack on Delivery Challan</span><input type="checkbox" style="width:17px;height:17px;accent-color:#0f172a;" ${d.hideAckDeliveryChallan ? 'checked' : ''} onchange="UbitMobile.setInvDraftField('hideAckDeliveryChallan', this.checked)" /></label>
         </div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:#334155;margin-top:8px;padding:6px 8px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;">
+          <input type="checkbox" ${d.hideVehicleNo ? 'checked' : ''} onchange="UbitMobile.setInvDraftField('hideVehicleNo', this.checked)" />
+          <span>Hide Vehicle Number</span>
+        </label>
         <button type="button" class="btn-primary-pill" style="width:100%;margin-top:10px;" onclick="UbitMobile.saveInvoiceDesignSettings()">Set as Default & Save</button>
       </div>
       <div class="m-card" style="padding:8px;">
@@ -5734,7 +5770,14 @@
           </div>
         </div>
       </div>
-    `);
+    `;
+    if (_invAlreadyOpen) {
+      const _bodyEl = _invModalEl.querySelector('.m-full-body');
+      if (_bodyEl) _bodyEl.innerHTML = _invBodyHtml;
+    } else {
+      if (_invModalEl) _invModalEl.dataset.invDesignerOpen = '1';
+      openFullModal('Invoice Design', _invBodyHtml);
+    }
     requestAnimationFrame(() => {
       scaleMobileInvoicePreview();
       setTimeout(scaleMobileInvoicePreview, 80);
@@ -5756,6 +5799,12 @@
       invoiceTemplate: _invDraft.templateId,
       paperSize: _invDraft.paperSize,
       orientation: _invDraft.orientation,
+      hideEWayBill: !!_invDraft.hideEWayBill,
+      hideEInvoice: !!_invDraft.hideEInvoice,
+      hideVehicleNo: !!_invDraft.hideVehicleNo,
+      hideEWayBill: !!_invDraft.hideEWayBill,
+      hideEInvoice: !!_invDraft.hideEInvoice,
+      hideVehicleNo: !!_invDraft.hideVehicleNo,
       showAckSlip: _invDraft.showAckSlip,
       hideAckSaleOrder: _invDraft.hideAckSaleOrder,
       hideAckCreditNote: _invDraft.hideAckCreditNote,
@@ -5773,6 +5822,22 @@
       hideAckDeliveryChallan: _invDraft.hideAckDeliveryChallan,
       hideAckDebitNote: _invDraft.hideAckDebitNote
     });
+    try {
+      const _cid = c.id || (c.meta && c.meta.id) || 'comp_demo';
+      localStorage.setItem('ubit_company_invoice_design_' + _cid, JSON.stringify({
+        templateId: _invDraft.templateId,
+        paperSize: _invDraft.paperSize,
+        orientation: _invDraft.orientation,
+        hideEWayBill: !!_invDraft.hideEWayBill,
+        hideEInvoice: !!_invDraft.hideEInvoice,
+        hideVehicleNo: !!_invDraft.hideVehicleNo,
+        showAckSlip: _invDraft.showAckSlip !== false,
+        hideAckSaleOrder: !!_invDraft.hideAckSaleOrder,
+        hideAckCreditNote: !!_invDraft.hideAckCreditNote,
+        hideAckDeliveryChallan: !!_invDraft.hideAckDeliveryChallan,
+        hideAckDebitNote: !!_invDraft.hideAckDebitNote
+      }));
+    } catch (_e) {}
     await saveCompanyToCloud(`Updated default invoice design to ${_invDraft.templateId}`);
     showToast('Default Invoice Design saved!');
     closeFullModal();
@@ -6182,6 +6247,12 @@
     if (state.syncTimer) clearInterval(state.syncTimer);
     sessionStorage.removeItem(SESSION_KEY);
     localStorage.removeItem(SESSION_KEY);
+    sessionStorage.removeItem('gst_erp_session_auth');
+    localStorage.removeItem('gst_erp_session_auth');
+    sessionStorage.removeItem('ubit_session_token');
+    localStorage.removeItem('ubit_session_token');
+    sessionStorage.removeItem('ubit_auth_user');
+    localStorage.removeItem('ubit_auth_user');
     state.user = null;
     state.isDemo = false;
     state.navStack = [];
@@ -6300,7 +6371,16 @@
       state.homeSubTab = sub;
       renderCurrentTab();
     },
-    onSearch: (v) => { state.searchQuery = v; renderCurrentTab(); },
+    onSearch: (v) => {
+      const ae = document.activeElement;
+      const selStart = ae && typeof ae.selectionStart === 'number' ? ae.selectionStart : v.length;
+      state.searchQuery = v;
+      renderCurrentTab();
+      const next = document.querySelector('.m-search-box input');
+      if (next) {
+        try { next.focus(); next.setSelectionRange(selStart, selStart); } catch (e) {}
+      }
+    },
     onItemSearch: (v) => { state.itemSearchQuery = v; renderCurrentTab(); },
     onAdminSearch: (v) => { state.adminSearch = v; renderCurrentTab(); },
     handleFabClick: () => {

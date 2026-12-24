@@ -28,6 +28,7 @@ function safeSanitizeHTML(html) {
 
 (function () {
   function __ubitEscHtml(v) { return String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+  window.__ubitEscHtml = __ubitEscHtml;
   'use strict';
 
   console.log('[UBIT ERP Engine] Enterprise Extensions initializing...');
@@ -4799,6 +4800,7 @@ function getCompanyData(companyOverride) { return window.__ubitGetCompanyData ? 
     const dueDt = it.dueDate ? new Date(it.dueDate).toLocaleDateString('en-GB') : dt;
     const marketingPerson = it.marketingStaff || it.marketingPerson || it.salesPerson || it.staffName || it.createdBy || '-';
     const ewayBillNo = it.ewayBillNo || it.ewayBillNumber || it.eWayBillNo || '-';
+    const vehicleNo = it.vehicleNo || it.vehicleNumber || '';
     const einvoiceNo = it.einvoiceNumber || it.irn || it.irnNumber || '-';
     const einvoiceQr = it.signedQrCode || it.einvoiceQr || it.irnQr || ('GST-EINV|' + num + '|' + dt + '|' + (cGst || 'URP') + '|' + (Number(it.grandTotal != null ? it.grandTotal : (it.totalAmount || it.amount || 0)).toFixed(2)));
 
@@ -4926,6 +4928,7 @@ function getCompanyData(companyOverride) { return window.__ubitGetCompanyData ? 
         '</div>' +
         '<div>Marketing Person : <strong>' + marketingPerson + '</strong></div>' +
         '<div>E-Way Bill No : <strong style="font-family:Segoe UI,system-ui,-apple-system,BlinkMacSystemFont,Roboto,sans-serif;">' + ewayBillNo + '</strong></div>' +
+        (vehicleNo ? '<div>Vehicle No : <strong style="font-family:Segoe UI,system-ui,-apple-system,BlinkMacSystemFont,Roboto,sans-serif;">' + vehicleNo + '</strong></div>' : '') +
         '<div>E-Invoice No : <strong style="font-family:Segoe UI,system-ui,-apple-system,BlinkMacSystemFont,Roboto,sans-serif;font-size:8.5px;word-break:break-all;">' + einvoiceNo + '</strong></div>' +
         '<div style="text-align:center;margin:4px 0;">' +
           '<img src="' + einvQrImgUrl + '" alt="E-Invoice QR" style="width:68px;height:68px;display:inline-block;border:1px solid #000;background:#fff;padding:1px;"/>' +
@@ -5053,6 +5056,7 @@ function getCompanyData(companyOverride) { return window.__ubitGetCompanyData ? 
     const dueDt = it.dueDate ? new Date(it.dueDate).toLocaleDateString('en-GB') : dt;
     const marketingPerson = it.marketingStaff || it.marketingPerson || it.salesPerson || it.staffName || it.createdBy || '-';
     const ewayBillNo = it.ewayBillNo || it.ewayBillNumber || it.eWayBillNo || '-';
+    const vehicleNo = it.vehicleNo || it.vehicleNumber || '';
     const einvoiceNo = it.einvoiceNumber || it.irn || it.irnNumber || '-';
     const partyName = it.partyName || it.name || it.particulars || 'Customer';
     const partyAddr = it.partyAddress || it.address || '';
@@ -5264,6 +5268,7 @@ function getCompanyData(companyOverride) { return window.__ubitGetCompanyData ? 
             '<div style="display:flex;justify-content:space-between;gap:6px;"><span style="color:#64748b;">Due Date:</span> <strong style="font-family:Segoe UI,system-ui,-apple-system,BlinkMacSystemFont,Roboto,sans-serif;">' + dueDt + '</strong></div>' +
             '<div style="display:flex;justify-content:space-between;gap:6px;"><span style="color:#64748b;">Marketing Person:</span> <strong>' + marketingPerson + '</strong></div>' +
             '<div style="display:flex;justify-content:space-between;gap:6px;"><span style="color:#64748b;">E-Way Bill No:</span> <strong style="font-family:Segoe UI,system-ui,-apple-system,BlinkMacSystemFont,Roboto,sans-serif;">' + ewayBillNo + '</strong></div>' +
+            (vehicleNo ? '<div style="display:flex;justify-content:space-between;gap:6px;"><span style="color:#64748b;">Vehicle No:</span> <strong style="font-family:Segoe UI,system-ui,-apple-system,BlinkMacSystemFont,Roboto,sans-serif;">' + vehicleNo + '</strong></div>' : '') +
             '<div style="display:flex;justify-content:space-between;gap:6px;"><span style="color:#64748b;">E-Invoice No:</span> <strong style="font-family:Segoe UI,system-ui,-apple-system,BlinkMacSystemFont,Roboto,sans-serif;font-size:8.5px;word-break:break-all;text-align:right;">' + einvoiceNo + '</strong></div>' +
           '</div>' +
           '<div style="text-align:center;flex-shrink:0;">' +
@@ -5375,6 +5380,7 @@ function getCompanyData(companyOverride) { return window.__ubitGetCompanyData ? 
     const dueDt = it.dueDate ? new Date(it.dueDate).toLocaleDateString('en-GB') : dt;
     const marketingPerson = it.marketingStaff || it.marketingPerson || it.salesPerson || it.staffName || it.createdBy || '-';
     const ewayBillNo = it.ewayBillNo || it.ewayBillNumber || it.eWayBillNo || '-';
+    const vehicleNo = it.vehicleNo || it.vehicleNumber || '';
     const einvoiceNo = it.einvoiceNumber || it.irn || it.irnNumber || '-';
     const partyName = it.partyName || it.name || it.particulars || 'Customer';
     const partyAddr = it.partyAddress || it.address || '';
@@ -5612,6 +5618,7 @@ function getCompanyData(companyOverride) { return window.__ubitGetCompanyData ? 
       ['Due Date:', dueDt],
       ['Marketing Person:', String(marketingPerson).slice(0, 18)],
       ['E-Way Bill No:', String(ewayBillNo).slice(0, 20)],
+      ...(vehicleNo ? [['Vehicle No:', String(vehicleNo).slice(0, 20)]] : []),
       ['E-Invoice No:', String(einvoiceNo).slice(0, 20)]
     ];
     doc.setFontSize(6.8);
@@ -7990,11 +7997,26 @@ window.__erpBatchExport = async function(type, title, items, company) {
         list = rawParties.map(p => {
           const pSales = rawSales.filter(s => (s.partyName || '').toLowerCase() === (p.name || '').toLowerCase());
           const pPurchases = rawPurchases.filter(pb => ((pb.supplierName || pb.partyName) || '').toLowerCase() === (p.name || '').toLowerCase());
-          const debit = pSales.reduce((sum, s) => sum + Number(s.grandTotal || 0), 0);
-          const credit = pPurchases.reduce((sum, pb) => sum + Number(pb.grandTotal || 0), 0) + pSales.reduce((sum, s) => sum + Number(s.receivedAmount || 0), 0);
+          const rawCN = comp.creditNotes || [];
+          const rawDN = comp.debitNotes || [];
+          const rawPayIn = comp.paymentsIn || [];
+          const rawPayOut = comp.paymentsOut || [];
+          const pCN = rawCN.filter(cn => (cn.partyName || '').toLowerCase() === (p.name || '').toLowerCase());
+          const pDN = rawDN.filter(dn => (dn.partyName || dn.supplierName || '').toLowerCase() === (p.name || '').toLowerCase());
+          const pPayIn = rawPayIn.filter(pi => (pi.partyName || '').toLowerCase() === (p.name || '').toLowerCase());
+          const pPayOut = rawPayOut.filter(po => (po.partyName || po.supplierName || '').toLowerCase() === (p.name || '').toLowerCase());
+          const debit = pSales.reduce((sum, s) => sum + Number(s.grandTotal || 0), 0)
+            + pDN.reduce((sum, dn) => sum + Number(dn.grandTotal || dn.totalAmount || dn.amount || 0), 0)
+            + pPayOut.reduce((sum, po) => sum + Number(po.amount || po.paidAmount || 0), 0);
+          const credit = pPurchases.reduce((sum, pb) => sum + Number(pb.grandTotal || 0), 0)
+            + pCN.reduce((sum, cn) => sum + Number(cn.grandTotal || cn.totalAmount || cn.amount || 0), 0)
+            + pPayIn.reduce((sum, pi) => sum + Number(pi.amount || pi.receivedAmount || 0), 0)
+            + pSales.reduce((sum, s) => sum + Number(s.receivedAmount || 0), 0);
           const pType = String(p.partyType || p.type || '').toLowerCase();
-          const isDebtor = p.balanceType === 'Receivable' ? true : (p.balanceType === 'Payable' ? false : (pType === 'customer' || (pType !== 'supplier' && debit >= credit)));
-          const closing = Number(p.currentBalance !== undefined ? p.currentBalance : (Math.abs(debit - credit) || 0));
+          const isDebtor = pType === 'supplier' ? false : (pType === 'customer' ? true : (p.balanceType === 'Payable' ? false : (p.balanceType === 'Receivable' ? true : debit >= credit)));
+          const opening = Number(p.openingBalance || 0);
+          const computedNet = isDebtor ? (opening + debit - credit) : (opening + credit - debit);
+          const closing = Number(p.currentBalance !== undefined && Number(p.currentBalance) !== 0 ? p.currentBalance : Math.max(0, Math.abs(computedNet)));
           return {
             id: p.id,
             code: p.partyCode || p.code || '-',
@@ -8436,7 +8458,7 @@ window.__erpBatchExport = async function(type, title, items, company) {
         const taxPayableTotal = pnl ? Number(pnl.taxPayableTotal || 0) : (reportData?.filteredSales || []).reduce((sum, s) => sum + Number((s.cgstTotal || 0) + (s.sgstTotal || 0) + (s.igstTotal || 0)), 0);
         const taxReceivableTotal = pnl ? Number(pnl.taxReceivableTotal || 0) : (reportData?.filteredPurchases || []).reduce((sum, p) => sum + Number((p.cgstTotal || 0) + (p.sgstTotal || 0) + (p.igstTotal || 0)), 0);
 
-        const netProfitOrLoss = pnl ? Number(pnl.netProfitOrLoss || 0) : (salesTotal - creditNotesTotal - purchasesTotal + debitNotesTotal - openingStockTotal + closingStockTotal - directExpensesTotal - indirectExpensesTotal - taxPayableTotal + taxReceivableTotal);
+        const netProfitOrLoss = pnl ? Number(pnl.netProfitOrLoss || 0) : ((salesTotal - taxPayableTotal) - creditNotesTotal - (purchasesTotal - taxReceivableTotal) + debitNotesTotal - openingStockTotal + closingStockTotal - directExpensesTotal - indirectExpensesTotal);
 
         rows = [
           ["Sale", "Operating Revenue (+)", fmtAmt(salesTotal)],

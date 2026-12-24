@@ -232,6 +232,7 @@
       placeOfSupply: t.placeOfSupply || (matchedParty && matchedParty.state) || c.state || "Tamil Nadu",
       marketingStaff: t.marketingStaff || t.marketingPerson || t.salesman || "-",
       ewayBillNo: t.ewayBillNo || t.ewayBillNumber || "-",
+      vehicleNo: t.vehicleNo || t.vehicleNumber || "",
       einvoiceNumber: t.einvoiceNumber || t.irn || t.eInvoiceNo || "-",
       items,
       grandTotal,
@@ -254,9 +255,17 @@
     const c = company || {};
     const compMeta = c.meta || c;
     const docMeta = getDocMeta(type);
-    const tplId = opts.templateId || compMeta.templateId || compMeta.invoiceTemplate || c.templateId || c.invoiceTemplate || "gst_template_1";
-    const paperSize = opts.paperSize || compMeta.paperSize || c.paperSize || "A4";
-    const orientation = opts.orientation || compMeta.orientation || c.orientation || "portrait";
+    let _hardFixed = null;
+    try {
+      const _cid = c.id || (compMeta && compMeta.id) || "";
+      if (_cid) {
+        const _raw = localStorage.getItem("ubit_company_invoice_design_" + _cid);
+        if (_raw) _hardFixed = JSON.parse(_raw);
+      }
+    } catch (_e) {}
+    const tplId = opts.templateId || (_hardFixed && _hardFixed.templateId) || compMeta.templateId || compMeta.invoiceTemplate || c.templateId || c.invoiceTemplate || "gst_template_1";
+    const paperSize = opts.paperSize || (_hardFixed && _hardFixed.paperSize) || compMeta.paperSize || c.paperSize || "A4";
+    const orientation = opts.orientation || (_hardFixed && _hardFixed.orientation) || compMeta.orientation || c.orientation || "portrait";
     const isDemo = c.id === "comp_demo" || c.id === "comp_demo_workspace" || String(c.name || "").toLowerCase().includes("ubit demo");
     const demoRemoved = Boolean(c._logoRemoved || (c.meta && c.meta._logoRemoved));
     const logoUrl = c.logoUrl || compMeta.logoUrl || ((!demoRemoved && isDemo) ? "./assets/ubit-logo.png" : "");

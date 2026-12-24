@@ -1178,7 +1178,8 @@ body.m-modal-open .m-content {
 
 .m-toast {
   position: fixed;
-  bottom: 84px;
+  top: 66px;
+  bottom: auto;
   left: 50%;
   transform: translateX(-50%);
   z-index: 120;
