@@ -1483,7 +1483,7 @@
       <div class="m-kpi-grid">
         <button type="button" class="m-kpi-card" style="text-align:left;cursor:pointer;min-width:0;" onclick="UbitMobile.switchTab('items')">
           <div class="m-kpi-head" style="white-space:nowrap;">Stock In-Hand Value</div>
-          <div class="m-kpi-amount" style="white-space:nowrap;font-size:clamp(13px,3.7vw,17px);">${fmtMoney(stockValue)}</div>
+          <div class="m-kpi-amount" style="white-space:nowrap;font-size:clamp(12px,3.4vw,14px);">${fmtMoney(stockValue)}</div>
         </button>
         <div class="m-kpi-card" style="display:flex;flex-direction:column;justify-content:space-between;min-width:0;">
           <div class="m-kpi-head" style="justify-content:space-between;gap:4px;">
@@ -2113,34 +2113,35 @@
       `;
     }
     const q = String(txnFormState.partyQuery || '').trim().toLowerCase();
-    const filtered = parties.filter(p => {
-      if (!q) return true;
+    const filtered = q ? parties.filter(p => {
       return String(p.name || '').toLowerCase().includes(q)
         || String(getPartyCode(p)).toLowerCase().includes(q)
         || String(p.phone || '').toLowerCase().includes(q)
         || String(p.gstin || '').toLowerCase().includes(q);
-    }).slice(0, 40);
+    }).slice(0, 40) : [];
 
     return `
-      <div style="display:flex;gap:6px;align-items:center;">
-        <input type="text" id="mTxnPartySearch" class="m-web-input" value="${esc(txnFormState.partyQuery)}" placeholder="Search party by name, code, phone..." oninput="UbitMobile.onTxnPartySearch(this.value)" />
-        <button type="button" class="m-web-mini-btn primary" style="padding:9px 10px;white-space:nowrap;" onclick="UbitMobile.openQuickPartyModal()">+ New</button>
-      </div>
-      <div class="m-picker-list" id="mTxnPartyList">
-        ${filtered.length ? filtered.map(p => {
-          const pc = getPartyCode(p);
-          const bal = getPartyBalance(p);
-          return `
-            <button type="button" class="m-picker-opt" onclick="UbitMobile.onTxnPartyChange('${esc(p.id)}')">
-              <div>
-                ${pc ? `<span class="m-party-code-badge" style="margin-right:4px;">${esc(pc)}</span>` : ''}
-                <strong>${esc(p.name)}</strong>
-                ${p.phone ? `<div style="font-size:10px;color:#64748b;">${esc(p.phone)}</div>` : ''}
-              </div>
-              <span style="font-weight:700;font-size:11px;color:#0f172a;">${fmtMoney(Math.abs(bal))}</span>
-            </button>
-          `;
-        }).join('') : `<div style="padding:12px;text-align:center;font-size:11px;color:#64748b;">No matching parties. Tap + New to create one.</div>`}
+      <div style="display:flex;gap:6px;align-items:flex-start;">
+        <div style="position:relative;flex:1;min-width:0;">
+          <input type="text" id="mTxnPartySearch" class="m-web-input" value="${esc(txnFormState.partyQuery)}" placeholder="" autocomplete="off" oninput="UbitMobile.onTxnPartySearch(this.value)" />
+          <div class="m-picker-list" id="mTxnPartyList" style="display:${q ? 'block' : 'none'};position:absolute;left:0;right:0;top:100%;margin-top:4px;z-index:40;background:#fff;box-shadow:0 8px 20px rgba(15,23,42,0.12);max-height:190px;overflow-y:auto;">
+            ${filtered.length ? filtered.map(p => {
+              const pc = getPartyCode(p);
+              const bal = getPartyBalance(p);
+              return `
+                <button type="button" class="m-picker-opt" onclick="UbitMobile.onTxnPartyChange('${esc(p.id)}')">
+                  <div>
+                    ${pc ? `<span class="m-party-code-badge" style="margin-right:4px;">${esc(pc)}</span>` : ''}
+                    <strong>${esc(p.name)}</strong>
+                    ${p.phone ? `<div style="font-size:10px;color:#64748b;">${esc(p.phone)}</div>` : ''}
+                  </div>
+                  <span style="font-weight:700;font-size:11px;color:#0f172a;">${fmtMoney(Math.abs(bal))}</span>
+                </button>
+              `;
+            }).join('') : (q ? `<div style="padding:12px;text-align:center;font-size:11px;color:#64748b;">No matching parties. Tap + New to create one.</div>` : '')}
+          </div>
+        </div>
+        <button type="button" class="m-web-mini-btn primary" style="padding:9px 10px;white-space:nowrap;flex-shrink:0;" onclick="UbitMobile.openQuickPartyModal()">+ New</button>
       </div>
     `;
   }
@@ -2301,8 +2302,10 @@
     const igst = valid.reduce((s, r) => s + toNum(r.igst), 0);
     const disc = toNum(document.getElementById('mTxnBillDiscount')?.value ?? txnFormState.billDiscount);
     const charges = toNum(document.getElementById('mTxnCharges')?.value ?? txnFormState.additionalCharges);
+    const chargeType = String(document.getElementById('mTxnChargeType')?.value ?? txnFormState.chargeType ?? '').trim();
     txnFormState.billDiscount = disc;
     txnFormState.additionalCharges = charges;
+    txnFormState.chargeType = chargeType;
     const rawTotal = Math.max(0, sub + cgst + sgst + igst + charges - disc);
     const grand = Math.round(rawTotal);
     const roundOff = Number((grand - rawTotal).toFixed(2));
@@ -2314,9 +2317,9 @@
         ${cgst > 0 ? `<div class="m-web-sum-row"><span>Central GST (CGST)</span><span>+ ${fmtMoney(cgst)}</span></div>` : ''}
         ${sgst > 0 ? `<div class="m-web-sum-row"><span>State GST (SGST)</span><span>+ ${fmtMoney(sgst)}</span></div>` : ''}
         ${igst > 0 ? `<div class="m-web-sum-row"><span>Integrated GST (IGST)</span><span>+ ${fmtMoney(igst)}</span></div>` : ''}
-        ${charges > 0 ? `<div class="m-web-sum-row"><span>Additional Charges</span><span>+ ${fmtMoney(charges)}</span></div>` : ''}
+        ${charges > 0 ? `<div class="m-web-sum-row"><span>${esc(chargeType || 'Add Charges')}</span><span>+ ${fmtMoney(charges)}</span></div>` : ''}
         ${disc > 0 ? `<div class="m-web-sum-row"><span>Bill Discount</span><span>- ${fmtMoney(disc)}</span></div>` : ''}
-        <div class="m-web-sum-row"><span>Round Off</span><span>${roundOff >= 0 ? '+' : ''}${roundOff.toFixed(2)}</span></div>
+        <div class="m-web-sum-row" style="color:#ffffff;"><span style="color:#ffffff;">Round Off</span><span style="color:#ffffff;">${roundOff >= 0 ? '+' : ''}${roundOff.toFixed(2)}</span></div>
         <div class="m-web-sum-row total"><span>Grand Total</span><span>${fmtMoney(grand)}</span></div>
       `;
     }
@@ -2596,15 +2599,24 @@
           </div>
 
           <div class="m-web-section-card">
-            <div class="m-web-grid-2">
+            <label class="m-web-label" style="margin-bottom:6px;display:block;">Add Charges</label>
+            <div class="m-web-grid-2" style="margin-bottom:8px;">
               <div>
-                <label class="m-web-label">Additional Charges (₹)</label>
-                <input type="number" step="0.01" min="0" id="mTxnCharges" class="m-web-input" value="${txnFormState.additionalCharges || ''}" placeholder="0.00" oninput="UbitMobile.updateTxnSummaryDom()" />
+                <input type="text" id="mTxnChargeType" list="mTxnChargeTypesList" class="m-web-input" value="${esc(txnFormState.chargeType || '')}" placeholder="" autocomplete="off" oninput="UbitMobile.updateTxnSummaryDom()" />
+                <datalist id="mTxnChargeTypesList">
+                  ${((state.company && state.company.meta && Array.isArray(state.company.meta.additionalChargeCategories) ? state.company.meta.additionalChargeCategories.map(x => x && x.name).filter(Boolean) : [])
+                    .concat(['Freight / Transport', 'Packing Charges', 'Loading & Unloading', 'Courier Charges', 'Delivery Charges', 'Handling Charges', 'Insurance']))
+                    .filter((v, i, arr) => arr.indexOf(v) === i)
+                    .map(n => `<option value="${esc(n)}"></option>`).join('')}
+                </datalist>
               </div>
               <div>
-                <label class="m-web-label">Bill Discount (₹)</label>
-                <input type="number" step="0.01" min="0" id="mTxnBillDiscount" class="m-web-input" value="${txnFormState.billDiscount || ''}" placeholder="0.00" oninput="UbitMobile.updateTxnSummaryDom()" />
+                <input type="number" step="0.01" min="0" id="mTxnCharges" class="m-web-input" value="${txnFormState.additionalCharges || ''}" placeholder="" oninput="UbitMobile.updateTxnSummaryDom()" />
               </div>
+            </div>
+            <div>
+              <label class="m-web-label">Bill Discount (₹)</label>
+              <input type="number" step="0.01" min="0" id="mTxnBillDiscount" class="m-web-input" value="${txnFormState.billDiscount || ''}" placeholder="" oninput="UbitMobile.updateTxnSummaryDom()" />
             </div>
           </div>
 
@@ -2707,29 +2719,33 @@
     const c = state.company || {};
     const parties = (c.parties || []).filter(p => p && !p.isDeleted);
     const q = String(val || '').trim().toLowerCase();
+    if (!listEl) return;
+    if (!q) {
+      listEl.style.display = 'none';
+      listEl.innerHTML = '';
+      return;
+    }
     const filtered = parties.filter(p => {
-      if (!q) return true;
       return String(p.name || '').toLowerCase().includes(q)
         || String(getPartyCode(p)).toLowerCase().includes(q)
         || String(p.phone || '').toLowerCase().includes(q)
         || String(p.gstin || '').toLowerCase().includes(q);
     }).slice(0, 40);
-    if (listEl) {
-      listEl.innerHTML = filtered.length ? filtered.map(p => {
-        const pc = getPartyCode(p);
-        const bal = getPartyBalance(p);
-        return `
-          <button type="button" class="m-picker-opt" onclick="UbitMobile.onTxnPartyChange('${esc(p.id)}')">
-            <div>
-              ${pc ? `<span class="m-party-code-badge" style="margin-right:4px;">${esc(pc)}</span>` : ''}
-              <strong>${esc(p.name)}</strong>
-              ${p.phone ? `<div style="font-size:10px;color:#64748b;">${esc(p.phone)}</div>` : ''}
-            </div>
-            <span style="font-weight:700;font-size:11px;color:#0f172a;">${fmtMoney(Math.abs(bal))}</span>
-          </button>
-        `;
-      }).join('') : `<div style="padding:12px;text-align:center;font-size:11px;color:#64748b;">No matching parties.</div>`;
-    }
+    listEl.style.display = 'block';
+    listEl.innerHTML = filtered.length ? filtered.map(p => {
+      const pc = getPartyCode(p);
+      const bal = getPartyBalance(p);
+      return `
+        <button type="button" class="m-picker-opt" onclick="UbitMobile.onTxnPartyChange('${esc(p.id)}')">
+          <div>
+            ${pc ? `<span class="m-party-code-badge" style="margin-right:4px;">${esc(pc)}</span>` : ''}
+            <strong>${esc(p.name)}</strong>
+            ${p.phone ? `<div style="font-size:10px;color:#64748b;">${esc(p.phone)}</div>` : ''}
+          </div>
+          <span style="font-weight:700;font-size:11px;color:#0f172a;">${fmtMoney(Math.abs(bal))}</span>
+        </button>
+      `;
+    }).join('') : `<div style="padding:12px;text-align:center;font-size:11px;color:#64748b;">No matching parties.</div>`;
   }
 
   function clearTxnParty() {
@@ -2940,27 +2956,31 @@
       <div class="m-sheet-header"><h3>Quick Add Party</h3><button type="button" class="m-act-icon" onclick="UbitMobile.closeSheet()">✕</button></div>
       <form onsubmit="UbitMobile.submitQuickParty(event)">
         <label class="m-web-label">Party Name *</label>
-        <input type="text" id="mQpName" class="m-web-input" required style="margin-bottom:8px;" />
+        <input type="text" id="mQpName" class="m-web-input" required placeholder="" style="margin-bottom:8px;" />
         <div class="m-web-grid-2" style="margin-bottom:8px;">
           <div>
             <label class="m-web-label">Party Code</label>
-            <input type="text" id="mQpCode" class="m-web-input" placeholder="e.g. 001" />
+            <input type="text" id="mQpCode" class="m-web-input" placeholder="" />
           </div>
           <div>
             <label class="m-web-label">Phone</label>
-            <input type="text" id="mQpPhone" class="m-web-input" />
+            <input type="text" id="mQpPhone" class="m-web-input" placeholder="" />
           </div>
         </div>
-        <div class="m-web-grid-2" style="margin-bottom:12px;">
+        <div class="m-web-grid-2" style="margin-bottom:8px;">
           <div>
             <label class="m-web-label">GSTIN</label>
-            <input type="text" id="mQpGstin" class="m-web-input" />
+            <input type="text" id="mQpGstin" class="m-web-input" placeholder="" />
           </div>
           <div>
             <label class="m-web-label">Type</label>
             <select id="mQpType" class="m-web-select"><option value="Customer">Customer</option><option value="Supplier">Supplier</option></select>
           </div>
         </div>
+        <label class="m-web-label">Address</label>
+        <textarea id="mQpAddress" class="m-web-input" rows="2" placeholder="" style="margin-bottom:8px;resize:vertical;"></textarea>
+        <label class="m-web-label">Shipping Address</label>
+        <textarea id="mQpShippingAddress" class="m-web-input" rows="2" placeholder="" style="margin-bottom:12px;resize:vertical;"></textarea>
         <button type="submit" class="m-web-btn-save" style="width:100%;">Save &amp; Select Party</button>
       </form>
     `);
@@ -2976,7 +2996,9 @@
     const phone = document.getElementById('mQpPhone').value.trim();
     const gstin = document.getElementById('mQpGstin').value.trim();
     const type = document.getElementById('mQpType').value;
-    const np = { id: 'pty_' + Date.now(), code, partyCode: code, name, phone, gstin, type, partyType: type, openingBalance: 0, currentBalance: 0, balance: 0 };
+    const address = (document.getElementById('mQpAddress')?.value || '').trim();
+    const shippingAddress = (document.getElementById('mQpShippingAddress')?.value || '').trim();
+    const np = { id: 'pty_' + Date.now(), code, partyCode: code, name, phone, gstin, type, partyType: type, address, billingAddress: address, shippingAddress, openingBalance: 0, currentBalance: 0, balance: 0 };
     c.parties.unshift(np);
     closeSheet(true);
     onTxnPartyChange(np.id);

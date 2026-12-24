@@ -14341,24 +14341,33 @@ window.__ubitDownloadFYStatementsToFolders = async function(opts) {
       };
     };
 
-    // Inject unobtrusive "Party Transfer" button next to Add Party button on Parties view
+    // Inject unobtrusive "Party Transfer" button next to Add Party button on Parties view ONLY (never inside transaction modals)
     function ensurePartiesToolbarBtn() {
       try {
-        if (document.getElementById('ubit-web-p2p-btn')) return;
+        const existing = document.getElementById('ubit-web-p2p-btn');
+        if (existing) {
+          if (existing.closest('.fixed.inset-0, [role="dialog"]') || /select\s+(customer|supplier)\s+details/i.test(existing.parentElement?.textContent || '')) {
+            existing.remove();
+          } else {
+            return;
+          }
+        }
         const buttons = document.querySelectorAll('button');
         for (let i = 0; i < buttons.length; i++) {
-          const txt = (buttons[i].textContent || '').trim();
-          if (/^(\+\s*)?Add Party$/i.test(txt)) {
-            const btn = document.createElement('button');
-            btn.id = 'ubit-web-p2p-btn';
-            btn.type = 'button';
-            btn.textContent = 'Party Transfer';
-            btn.title = 'Transfer value between two parties';
-            btn.style.cssText = 'margin-left:8px;padding:6px 12px;border-radius:8px;border:1px solid #10263c;background:#fff;color:#10263c;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;';
-            btn.onclick = (ev) => { ev.stopPropagation(); window.__ubitOpenPartyToPartyTransferModal(); };
-            buttons[i].insertAdjacentElement('afterend', btn);
-            break;
-          }
+          const b = buttons[i];
+          const txt = (b.textContent || '').trim();
+          if (!/^(\+\s*)?Add Party$/i.test(txt)) continue;
+          if (b.closest('.fixed.inset-0, [role="dialog"]')) continue;
+          if (/select\s+(customer|supplier)\s+details/i.test(b.parentElement?.textContent || '')) continue;
+          const btn = document.createElement('button');
+          btn.id = 'ubit-web-p2p-btn';
+          btn.type = 'button';
+          btn.textContent = 'Party Transfer';
+          btn.title = 'Transfer value between two parties';
+          btn.style.cssText = 'margin-left:8px;padding:6px 12px;border-radius:8px;border:1px solid #10263c;background:#fff;color:#10263c;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;';
+          btn.onclick = (ev) => { ev.stopPropagation(); window.__ubitOpenPartyToPartyTransferModal(); };
+          b.insertAdjacentElement('afterend', btn);
+          break;
         }
       } catch (e) {}
     }
