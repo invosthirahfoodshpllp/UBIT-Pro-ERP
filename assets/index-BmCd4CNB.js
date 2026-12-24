@@ -5659,6 +5659,93 @@ function ibe({payment:e,type:t="PAYMENT_IN",company:r,onClose:a}){var y,C,k,T,D;
       `}),n.jsxs("div",{className:"ubit-popup-card ubit-popup-standard bg-white rounded-2xl w-full shadow-2xl flex flex-col my-auto border border-slate-300 overflow-hidden print:border-none print:shadow-none print:rounded-none print:w-full print:max-w-full print:bg-white print:m-0",children:[n.jsxs("div",{className:"ubit-popup-header px-6 py-3 border-b border-slate-800 flex items-center justify-between gap-4 no-print text-white shrink-0",style:{backgroundColor:"#10263c",color:"#ffffff"},children:[n.jsx("div",{className:"ubit-popup-doc-pill font-sans tabular-nums text-xs font-bold text-white border border-white/30 bg-white/10 px-2.5 py-1 rounded-md shrink-0",children:d||"-"}),n.jsx("div",{className:"ubit-popup-title font-extrabold text-sm uppercase tracking-wider text-white text-center flex-1 truncate",children:s?"Payment-In":"Payment-Out"}),n.jsxs("div",{className:"flex items-center gap-2 shrink-0",children:[n.jsx("button",{type:"button",onClick:()=>window.__ubitSavePreviewPdf&&window.__ubitSavePreviewPdf(d||(s?"Payment-In":"Payment-Out")),className:"ubit-save-pdf-modal-btn ubit-popup-action-box px-3 py-1.5 rounded-lg bg-transparent hover:bg-white/10 text-white border border-white/80 text-xs font-bold shadow transition-colors flex items-center gap-1.5 cursor-pointer",children:"Save PDF"}),n.jsx("button",{type:"button",onClick:()=>window.print(),className:"ubit-popup-action-box px-3 py-1.5 rounded-lg bg-transparent hover:bg-white/10 text-white border border-white/80 text-xs font-bold shadow transition-colors flex items-center gap-1.5 cursor-pointer",children:"Print"}),n.jsx("button",{type:"button",onClick:a,className:"ubit-popup-close-btn p-1.5 rounded-lg text-white hover:bg-white/10 transition-colors ml-1 cursor-pointer",children:n.jsx("span",{className:"text-base font-bold",children:"✕"})})]})]}),n.jsx("div",{className:"ubit-popup-body flex-1 overflow-y-auto overflow-x-auto p-3 sm:p-4 bg-slate-100 print:overflow-visible print:p-0 print:bg-white",children:n.jsxs("div",{className:"printable-area p-4 sm:p-5 text-slate-800 font-sans print:p-0 bg-white rounded-xl",children:[renderUbitDocTopBar((s?"PAYMENT-IN RECEIPT":"PAYMENT-OUT VOUCHER"),(((r==null?void 0:r.meta)||{}).enablePrintCopies?(((r==null?void 0:r.meta)||{}).copyOriginal?"ORIGINAL FOR RECIPIENT":((r==null?void 0:r.meta)||{}).copyDuplicate?"DUPLICATE FOR TRANSPORTER":"TRIPLICATE FOR SUPPLIER"):"ORIGINAL FOR RECIPIENT"),n),n.jsxs("div",{className:"ubit-invoice-outer-box ubit-doc-outer-box p-4 sm:p-5 space-y-4 bg-white",style:{border:"1.5px solid #10263c",boxSizing:"border-box",background:"#ffffff"},children:[n.jsxs("div",{className:"flex justify-between border-b pb-3",style:{borderColor:"#10263c"},children:[n.jsxs("div",{children:[n.jsx("h2",{className:"text-xl font-black",style:{color:"#10263c"},children:((y=r==null?void 0:r.meta)==null?void 0:y.name)||"Company Name"}),n.jsx("p",{className:"text-xs text-slate-600 max-w-sm mt-0.5",children:(C=r==null?void 0:r.meta)==null?void 0:C.address}),((k=r==null?void 0:r.meta)==null?void 0:k.gstin)&&n.jsxs("p",{className:"text-xs font-sans tabular-nums text-slate-700 font-bold mt-1",children:["GSTIN: ",r.meta.gstin]})]}),n.jsxs("div",{className:"text-right min-w-[160px]",children:[null,n.jsx("p",{className:"text-xs text-slate-500 mt-1",children:s?"Receipt No:":"Voucher No:"}),n.jsx("p",{className:"font-sans tabular-nums text-sm font-bold",style:{color:"#10263c"},children:d}),n.jsxs("p",{className:"text-xs text-slate-500 mt-1",children:["Date: ",n.jsx("span",{className:"font-sans tabular-nums font-semibold",style:{color:"#10263c"},children:vr(e.date)})]})]})]}),n.jsxs("div",{className:"bg-slate-50 p-3.5 rounded-xl border border-slate-200 flex justify-between items-center",children:[n.jsxs("div",{children:[n.jsxs("span",{className:"text-[10px] font-bold text-slate-400 uppercase tracking-wider",children:[l,":"]}),n.jsx("h4",{className:"font-bold text-sm mt-0.5",style:{color:"#10263c"},children:e.partyName})]}),n.jsxs("div",{className:"text-right",children:[n.jsx("span",{className:"text-[10px] font-bold text-slate-400 uppercase tracking-wider",children:"Payment Mode:"}),n.jsx("p",{className:"font-semibold text-xs mt-0.5",style:{color:"#10263c"},children:e.paymentType||e.paymentMode||"Cash"})]})]}),Array.isArray(e.linkedInvoices)&&e.linkedInvoices.length>0&&n.jsxs("div",{children:[n.jsx("span",{className:"text-[11px] font-bold uppercase mb-1 block",style:{color:"#10263c"},children:"Adjusted Against Invoices:"}),n.jsxs("table",{className:"w-full text-xs text-left border",style:{borderColor:"#10263c"},children:[n.jsx("thead",{className:"font-bold border-b",style:{backgroundColor:"#10263c",color:"#ffffff"},children:n.jsxs("tr",{children:[n.jsx("th",{className:"p-2",children:"Invoice No"}),n.jsx("th",{className:"p-2 text-right",children:"Settled Amount"})]})}),n.jsx("tbody",{className:"divide-y",children:e.linkedInvoices.map((F,I)=>n.jsxs("tr",{children:[n.jsx("td",{className:"p-2 font-sans tabular-nums",children:F.invoiceNo||F.invoiceId}),n.jsxs("td",{className:"p-2 text-right font-sans tabular-nums whitespace-nowrap",style:{color:"#10263c"},children:["₹\u00A0",Number(F.amount||0).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})]})]},I))})]})]}),Array.isArray(e.linkedPurchases)&&e.linkedPurchases.length>0&&n.jsxs("div",{children:[n.jsx("span",{className:"text-[11px] font-bold uppercase mb-1 block",style:{color:"#10263c"},children:"Adjusted Against Bills:"}),n.jsxs("table",{className:"w-full text-xs text-left border",style:{borderColor:"#10263c"},children:[n.jsx("thead",{className:"font-bold border-b",style:{backgroundColor:"#10263c",color:"#ffffff"},children:n.jsxs("tr",{children:[n.jsx("th",{className:"p-2",children:"Bill No"}),n.jsx("th",{className:"p-2 text-right",children:"Settled Amount"})]})}),n.jsx("tbody",{className:"divide-y",children:e.linkedPurchases.map((F,I)=>n.jsxs("tr",{children:[n.jsx("td",{className:"p-2 font-sans tabular-nums",children:F.billNo||F.purchaseId}),n.jsxs("td",{className:"p-2 text-right font-sans tabular-nums whitespace-nowrap",style:{color:"#10263c"},children:["₹\u00A0",Number(F.amount||0).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})]})]},I))})]})]}),e.description&&n.jsxs("div",{className:"text-xs text-slate-600 bg-slate-50 p-3 rounded-lg border border-slate-200",children:[n.jsx("span",{className:"font-bold",style:{color:"#10263c"},children:"Notes / Remarks: "}),e.description]}),n.jsxs("div",{className:"grid grid-cols-2 gap-4 items-stretch pt-1",children:[n.jsx("div",{className:"p-3 bg-slate-50 rounded-xl border border-slate-200 flex flex-col justify-between h-full min-h-[96px]",children:n.jsxs("div",{className:"space-y-1 text-xs",children:[(e.paymentType==="Bank"||e.paymentMode==="Bank"||e.bankAccountId||e.paymentMode!=="Cash"&&e.paymentType!=="Cash"&&b)&&n.jsxs("div",{className:"flex justify-between items-center py-1 border-b border-slate-200",children:[n.jsx("span",{className:"font-semibold text-slate-600",children:"Bank:"}),n.jsx("strong",{className:"font-bold font-sans",style:{color:"#10263c"},children:(b==null?void 0:b.bankName)||(b==null?void 0:b.accountName)||"Bank"})]}),(e.paymentRefNo||e.transactionNo||e.referenceNo||e.paymentType==="Bank"||e.paymentMode==="Bank"||e.bankAccountId)&&n.jsxs("div",{className:"flex justify-between items-center py-1 border-b border-slate-200",children:[n.jsx("span",{className:"font-semibold text-slate-600",children:"Payment Ref. No:"}),n.jsx("span",{className:"font-sans tabular-nums font-bold",style:{color:"#10263c"},children:e.paymentRefNo||e.transactionNo||e.referenceNo||"-"})]}),n.jsxs("div",{className:"flex justify-between items-baseline py-1 border-b border-slate-200 font-bold",style:{color:"#10263c"},children:[n.jsx("span",{className:"text-xs",children:"Grand Total:"}),n.jsxs("span",{className:"text-base font-black font-sans tabular-nums whitespace-nowrap",style:{color:"#10263c"},children:["₹\u00A0",Number(e.amount||0).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})]})]}),n.jsxs("div",{className:"flex justify-between items-baseline pt-1 font-bold",style:{color:"#10263c"},children:[n.jsx("span",{className:"text-xs",children:"Current Balance:"}),n.jsxs("span",{className:"text-xs font-sans tabular-nums font-bold whitespace-nowrap",style:{color:"#10263c"},children:["₹\u00A0",Number(g||0).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})]})]})]})}),n.jsxs("div",{className:"p-3 bg-slate-50 rounded-xl border border-slate-200 flex flex-col justify-between items-end h-full min-h-[96px] text-right text-[10px]",children:[n.jsxs("strong",{className:"block font-bold text-xs whitespace-nowrap mb-1",style:{color:"#10263c"},children:["For ",((T=r==null?void 0:r.meta)==null?void 0:T.name)||"Company Name"]}),n.jsx("div",{className:"flex-1 flex items-center justify-center my-1 w-full max-w-[140px]",children:(D=r==null?void 0:r.meta)!=null&&D.signatureUrl?n.jsx("img",{src:r.meta.signatureUrl,alt:"Authorised Signature",className:"max-h-11 max-w-[140px] object-contain"}):n.jsx("div",{className:"h-6 border-b border-dashed border-slate-300 w-36"})}),n.jsx("span",{className:"block font-semibold text-slate-700 whitespace-nowrap text-[9px] uppercase tracking-wider mt-1",children:"AUTHORISED SIGNATORY"})]})]})]})]})})]})]})}window.ibe = ibe;
 function obe({isOpen:e,onClose:t,doc:r,docType:a="sale_invoice"}){
   if (!e || !r) return null;
+  if (a === "estimate_quotation" || (r && (r.estimateNo || r.quotationNo))) {
+    const s = (typeof $a === "function" ? $a()?.companyData : null) || (typeof window !== "undefined" && (window.__ubitActiveCompanyData || window.__erpCurrentCompany)) || {};
+    const compMeta = (s && s.meta) || {};
+    const compObj = {
+      ...compMeta,
+      name: s.name || s.companyName || compMeta.name || "UBIT DEMO ENTERPRISE",
+      address: s.address || compMeta.address || "45-B, M.G. Road, Near Town Hall, Salem - 636001",
+      phone: s.phone || compMeta.phone || "9842155678",
+      email: s.email || compMeta.email || "demo@ubitproerp.com",
+      gstin: s.gstin || compMeta.gstin || "33AABCS1429B1Z1",
+      state: s.state || compMeta.state || "Tamil Nadu",
+      customTitle: "ESTIMATE / QUOTATION",
+      currentCopy: "ORIGINAL FOR RECIPIENT"
+    };
+    const tplId = compMeta.templateId || compMeta.invoiceTemplate || "gst_template_1";
+    const u = r.estimateNo || r.quotationNo || r.invoiceNo || r.orderNo || r.id || "-";
+    const p = r.date || new Date().toISOString().split("T")[0];
+    const f = r.partyName || r.customerName || "-";
+    const m = r.partyPhone || r.phone || "";
+    const k = (s && s.bankAccounts) || [];
+    const defBank = k.find(tt => tt.isDefault) || k[0] || null;
+    const activeBank = (r.bankAccountId ? k.find(tt => tt.id === r.bankAccountId) : null) || defBank;
+    const estDoc = {
+      ...r,
+      invoiceNo: u,
+      date: p,
+      partyName: f,
+      partyAddress: r.partyAddress || "",
+      partyPhone: m,
+      partyGstin: r.partyGstin || "",
+      partyState: r.partyState || "33-Tamil Nadu",
+      marketingStaff: r.marketingStaff || r.marketingPerson || "",
+      ewayBillNo: r.ewayBillNo || "",
+      vehicleNo: r.vehicleNo || r.vehicleNumber || ""
+    };
+    return n.jsxs("div", {
+      className: "ubit-popup-overlay fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto print:bg-white print:p-0 print:block",
+      children: [
+        n.jsxs("div", {
+          className: "ubit-popup-card ubit-popup-standard bg-white rounded-2xl w-full shadow-2xl flex flex-col my-auto border border-slate-300 overflow-hidden print:border-none print:shadow-none print:rounded-none print:w-full print:max-w-full print:bg-white print:m-0",
+          children: [
+            n.jsxs("div", {
+              className: "ubit-popup-header px-6 py-3 border-b border-slate-800 flex items-center justify-between gap-4 no-print text-white shrink-0",
+              style: { backgroundColor: "#10263c", color: "#ffffff" },
+              children: [
+                n.jsx("div", { className: "ubit-popup-doc-pill font-sans tabular-nums text-xs font-bold text-white shrink-0", children: u }),
+                n.jsx("div", { className: "ubit-popup-title font-extrabold text-sm uppercase tracking-wider text-white text-center flex-1 truncate", children: "Estimate / Quotation" }),
+                n.jsxs("div", {
+                  className: "flex items-center gap-2 shrink-0",
+                  children: [
+                    n.jsx("button", {
+                      type: "button",
+                      onClick: () => window.__ubitSavePreviewPdf && window.__ubitSavePreviewPdf(u || "Estimate"),
+                      className: "ubit-save-pdf-modal-btn ubit-popup-action-box px-3 py-1.5 rounded-lg text-white text-xs font-bold shadow transition-colors flex items-center gap-1.5",
+                      children: "Save PDF"
+                    }),
+                    n.jsx("button", {
+                      type: "button",
+                      onClick: () => window.print(),
+                      className: "ubit-popup-action-box px-3 py-1.5 rounded-lg text-white text-xs font-bold shadow transition-colors flex items-center gap-1.5",
+                      children: "Print"
+                    }),
+                    n.jsx("button", {
+                      type: "button",
+                      onClick: t,
+                      className: "ubit-popup-close-btn p-1.5 rounded-lg text-white hover:text-white transition-colors ml-1",
+                      children: n.jsx("span", { className: "text-base font-bold", children: "✕" })
+                    })
+                  ]
+                })
+              ]
+            }),
+            n.jsx("div", {
+              className: "ubit-popup-body flex-1 overflow-y-auto overflow-x-auto p-3 sm:p-4 bg-slate-100 print:overflow-visible print:p-0 print:bg-white",
+              children: n.jsx("div", {
+                className: "printable-area p-4 sm:p-6 text-slate-800 font-sans print:p-0 bg-white rounded-xl",
+                children: n.jsx("div", {
+                  className: "ubit-invoice-preview-page w-full",
+                  children: (window.__ubitRenderUnifiedDesign || renderUbitUnifiedDesign)(tplId, estDoc, compObj, activeBank, "", n, (d => d), true, false, compMeta.showAcknowledgement !== false)
+                })
+              })
+            })
+          ]
+        })
+      ]
+    });
+  }
   if (a === "delivery_challan" || (r && r.challanNo)) {
     const s = (typeof $a === "function" ? $a()?.companyData : null) || (typeof window !== "undefined" && (window.__ubitActiveCompanyData || window.__erpCurrentCompany)) || {};
     const compMeta = (s && s.meta) || {};

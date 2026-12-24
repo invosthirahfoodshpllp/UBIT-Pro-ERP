@@ -247,7 +247,163 @@
     });
   }
 
+  function renderPaymentReceiptHtml(txn, type, company) {
+    const t = txn || {};
+    const c = company || {};
+    const compMeta = c.meta || c;
+    const isPayIn = String(type || "").toLowerCase().includes("in") || !!t.receiptNo;
+    const docTitle = isPayIn ? "PAYMENT-IN RECEIPT" : "PAYMENT-OUT VOUCHER";
+    const partyLabel = isPayIn ? "RECEIVED FROM (CUSTOMER):" : "PAID TO (SUPPLIER / VENDOR):";
+    const docNoLabel = isPayIn ? "Receipt No:" : "Voucher No:";
+    const docNo = String(t.receiptNo || t.voucherNo || t.invoiceNo || t.number || t.id || "-");
+    const docDate = formatDateDDMMYYYY(t.date || t.createdAt || new Date().toISOString().slice(0, 10));
+    const compName = c.name || c.businessName || compMeta.name || "Company Name";
+    const compAddr = c.address || compMeta.address || "";
+    const compGstin = c.gstin || compMeta.gstin || "";
+    const payMode = String(t.paymentType || t.paymentMode || t.mode || "Cash");
+    const partyName = String(t.partyName || t.customerName || t.supplierName || "-");
+    const amt = Number(t.amount ?? t.grandTotal ?? t.totalAmount ?? t.receivedAmount ?? t.paidAmount ?? 0) || 0;
+    const fmtInr = (v) => "₹\u00A0" + Number(v || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    // Compute current balance
+    let curBal = 0;
+    if (t.currentBalance !== undefined) curBal = Number(t.currentBalance) || 0;
+    else if (t.partyBalanceAfter !== undefined) curBal = Number(t.partyBalanceAfter) || 0;
+    else {
+      const partyPool = Array.isArray(c.parties) ? c.parties : [];
+      const pm = partyPool.find(p => p && !p.isDeleted && ((t.partyId && p.id === t.partyId) || (t.partyName && String(p.name || "").trim().toLowerCase() === String(t.partyName || "").trim().toLowerCase())));
+      if (pm) curBal = Math.abs(Number(pm.currentBalance ?? pm.balance ?? pm.openingBalance ?? 0) || 0);
+    }
+
+    const bankAccounts = Array.isArray(c.bankAccounts) ? c.bankAccounts.filter(b => b && !b.isDeleted) : [];
+    const defBank = bankAccounts.find(b => b.isDefault) || bankAccounts[0] || null;
+    const bank = (t.bankAccountId ? bankAccounts.find(b => b.id === t.bankAccountId) : null) || defBank;
+    const showBank = Boolean(
+      payMode.toLowerCase() !== "cash" &&
+      (payMode.toLowerCase().includes("bank") || payMode.toLowerCase().includes("cheque") || payMode.toLowerCase().includes("upi") || t.bankAccountId || bank)
+    );
+    const refNo = String(t.paymentRefNo || t.utrNo || t.utr || t.chequeNo || t.transactionNo || t.referenceNo || "");
+    const showRef = Boolean(refNo || payMode.toLowerCase().includes("bank") || t.bankAccountId);
+
+    const linkedList = isPayIn
+      ? (Array.isArray(t.linkedInvoices) ? t.linkedInvoices : [])
+      : (Array.isArray(t.linkedPurchases) ? t.linkedPurchases : (Array.isArray(t.linkedInvoices) ? t.linkedInvoices : []));
+    const linkedTitle = isPayIn ? "ADJUSTED AGAINST INVOICES:" : "ADJUSTED AGAINST BILLS:";
+    const linkedColLabel = isPayIn ? "Invoice No" : "Bill No";
+    const linkedHtml = linkedList.length > 0 ? `
+      <div>
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#10263c;margin-bottom:5px;letter-spacing:0.03em;">${linkedTitle}</div>
+        <table style="width:100%;border-collapse:collapse;border:1px solid #10263c;font-size:12px;">
+          <thead>
+            <tr style="background:#10263c;color:#ffffff;">
+              <th style="padding:8px 10px;text-align:left;font-weight:700;">${linkedColLabel}</th>
+              <th style="padding:8px 10px;text-align:right;font-weight:700;">Settled Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${linkedList.map(li => `
+              <tr style="border-top:1px solid #e2e8f0;">
+                <td style="padding:8px 10px;color:#0f172a;font-variant-numeric:tabular-nums;">${escHtml(li.invoiceNo || li.billNo || li.invoiceId || li.purchaseId || "-")}</td>
+                <td style="padding:8px 10px;text-align:right;color:#10263c;font-variant-numeric:tabular-nums;white-space:nowrap;">${fmtInr(li.amount || 0)}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      </div>
+    ` : "";
+
+    const notes = String(t.description || t.notes || "").trim();
+    const notesHtml = notes ? `
+      <div style="font-size:12px;color:#475569;background:#f8fafc;padding:10px 12px;border-radius:8px;border:1px solid #e2e8f0;">
+        <span style="font-weight:700;color:#10263c;">Notes / Remarks: </span>${escHtml(notes)}
+      </div>
+    ` : "";
+
+    const copyLabel = compMeta.enablePrintCopies
+      ? (compMeta.copyOriginal !== false ? "ORIGINAL FOR RECIPIENT" : (compMeta.copyDuplicate ? "DUPLICATE FOR TRANSPORTER" : "TRIPLICATE FOR SUPPLIER"))
+      : "ORIGINAL FOR RECIPIENT";
+
+    const sigUrl = compMeta.signatureUrl || c.signatureUrl || "";
+    const sigHtml = sigUrl
+      ? `<img src="${escHtml(sigUrl)}" alt="Authorised Signature" style="max-height:44px;max-width:140px;object-fit:contain;" />`
+      : `<div style="height:28px;border-bottom:1px dashed #cbd5e1;width:150px;"></div>`;
+
+    const html = `
+      <div style="width:100%;box-sizing:border-box;background:#ffffff;padding:24px;font-family:'Segoe UI',system-ui,-apple-system,BlinkMacSystemFont,Roboto,sans-serif;color:#1e293b;">
+        <div style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;margin-bottom:8px;">
+          <div></div>
+          <div style="font-weight:900;font-size:16px;text-transform:uppercase;letter-spacing:0.05em;color:#10263c;text-align:center;">${docTitle}</div>
+          <div style="font-weight:700;font-size:10px;letter-spacing:0.06em;text-transform:uppercase;color:#10263c;text-align:right;white-space:nowrap;">${copyLabel}</div>
+        </div>
+        <div style="border:1.5px solid #10263c;padding:20px;display:flex;flex-direction:column;gap:16px;box-sizing:border-box;background:#ffffff;">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1.5px solid #10263c;padding-bottom:14px;gap:16px;">
+            <div>
+              <div style="font-size:20px;font-weight:900;color:#10263c;line-height:1.2;">${escHtml(compName)}</div>
+              ${compAddr ? `<div style="font-size:12px;color:#475569;margin-top:3px;max-width:340px;">${escHtml(compAddr)}</div>` : ""}
+              ${compGstin ? `<div style="font-size:12px;font-weight:700;color:#334155;margin-top:4px;font-variant-numeric:tabular-nums;">GSTIN: ${escHtml(compGstin)}</div>` : ""}
+            </div>
+            <div style="text-align:right;min-width:160px;">
+              <div style="font-size:12px;color:#64748b;">${docNoLabel}</div>
+              <div style="font-size:15px;font-weight:800;color:#10263c;font-variant-numeric:tabular-nums;margin-top:1px;">${escHtml(docNo)}</div>
+              <div style="font-size:12px;color:#64748b;margin-top:4px;">Date: <span style="font-weight:700;color:#10263c;font-variant-numeric:tabular-nums;">${escHtml(docDate)}</span></div>
+            </div>
+          </div>
+
+          <div style="background:#f8fafc;padding:14px 16px;border-radius:12px;border:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;gap:12px;">
+            <div>
+              <div style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:0.05em;">${partyLabel}</div>
+              <div style="font-size:14px;font-weight:800;color:#10263c;margin-top:3px;">${escHtml(partyName)}</div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:0.05em;">PAYMENT MODE:</div>
+              <div style="font-size:13px;font-weight:700;color:#10263c;margin-top:3px;">${escHtml(payMode)}</div>
+            </div>
+          </div>
+
+          ${linkedHtml}
+          ${notesHtml}
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:stretch;padding-top:4px;">
+            <div style="background:#f8fafc;padding:14px 16px;border-radius:12px;border:1px solid #e2e8f0;display:flex;flex-direction:column;justify-content:space-between;min-height:110px;font-size:12px;">
+              ${showBank ? `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid #e2e8f0;"><span style="font-weight:600;color:#475569;">Bank:</span><strong style="color:#10263c;">${escHtml((bank && (bank.bankName || bank.accountName)) || "Bank")}</strong></div>` : ""}
+              ${showRef ? `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid #e2e8f0;"><span style="font-weight:600;color:#475569;">Payment Ref. No:</span><strong style="color:#10263c;font-variant-numeric:tabular-nums;">${escHtml(refNo || "-")}</strong></div>` : ""}
+              <div style="display:flex;justify-content:space-between;align-items:baseline;padding:6px 0;border-bottom:1px solid #e2e8f0;color:#10263c;">
+                <span style="font-weight:700;font-size:12px;">Grand Total:</span>
+                <span style="font-weight:900;font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap;">${fmtInr(amt)}</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:baseline;padding-top:5px;color:#10263c;">
+                <span style="font-weight:700;font-size:12px;">Current Balance:</span>
+                <span style="font-weight:700;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;">${fmtInr(curBal)}</span>
+              </div>
+            </div>
+
+            <div style="background:#f8fafc;padding:14px 16px;border-radius:12px;border:1px solid #e2e8f0;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end;text-align:right;min-height:110px;">
+              <div style="font-size:12px;font-weight:800;color:#10263c;white-space:nowrap;">For ${escHtml(compName)}</div>
+              <div style="flex:1;display:flex;align-items:center;justify-content:flex-end;padding:8px 0;">${sigHtml}</div>
+              <div style="font-size:9.5px;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:0.06em;">AUTHORISED SIGNATORY</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    return {
+      html,
+      templateId: "payment_receipt",
+      paperSize: "A4",
+      orientation: "portrait",
+      paperWidthPx: 620,
+      paperHeightPx: 540,
+      docTitle,
+      docNo
+    };
+  }
+
   function renderInvoiceHtml(txn, type, company, options) {
+    const _tl = String(type || "").toLowerCase();
+    if (_tl === "payment-in" || _tl === "payment in" || _tl === "payment-out" || _tl === "payment out" || _tl === "payment_in" || _tl === "payment_out") {
+      return renderPaymentReceiptHtml(txn, type, company);
+    }
     if (typeof window.__ubitRenderInvoiceDesign !== "function") {
       return { html: '<div style="padding:20px;text-align:center;color:#475569;">Invoice engine is still loading… Please retry.</div>', paperWidthPx: 794, paperHeightPx: 1123, docTitle: "INVOICE" };
     }

@@ -1835,7 +1835,7 @@
 
   function openFilterSheet() {
     state.pendingFilters = state.selectedFilters.slice();
-    const types = ['Sale', 'Sale Order', 'Credit Note', 'Purchase', 'Purchase Order', 'Debit Note', 'Payment-In', 'Payment-Out', 'Estimate'];
+    const types = ['Sale', 'Sale Order', 'Credit Note', 'Purchase', 'Purchase Order', 'Debit Note', 'Payment-In', 'Payment-Out', 'Expenses', 'Estimate'];
     openSheet(`
       <div class="m-sheet-header"><h3>Filter By</h3><button type="button" class="m-act-icon" onclick="UbitMobile.closeSheet()">✕</button></div>
       <div class="m-sheet-scroll">

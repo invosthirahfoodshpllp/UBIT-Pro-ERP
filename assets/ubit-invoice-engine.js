@@ -474,6 +474,8 @@ function renderUbitAckSlip(partyName, partyAddress, partyPhone, docNo, docDate, 
   const isCreditNoteDoc = _dn.startsWith("CN") || _dn.includes("/CN");
   const isDebitNote = _dn.startsWith("DN") || _dn.includes("/DN");
   const isPurchaseDoc = _dn.startsWith("PUR") || _dn.startsWith("BILL");
+  const isPurchaseOrder = _dn.startsWith("PO") || _dn.includes("/PO");
+  if (isPurchaseDoc || isPurchaseOrder || isDebitNote) return null;
   const isDeliveryChallan = _dn.startsWith("DC") || _dn.includes("/DC");
   const pal = resolveUbitThemePalette(themeColor);
   const s = spec || getUbitPaperSpec("A4", "portrait");
@@ -775,9 +777,10 @@ function renderUbitThermalDesign(templateId, invoice, company, bankAccount, qrUr
   const showQty = !hiddenCols.includes("qty");
 
   const isPurchaseDoc = Boolean(comp.isPurchaseDoc || inv.isPurchaseDoc || String(comp.customTitle || inv.docTitle || "").toUpperCase().includes("PURCHASE BILL") || inv.billNo);
+  const isPurchaseOrderT = Boolean(inv.orderNo && isPurchaseDoc) || String(comp.customTitle || inv.docTitle || "").toUpperCase().includes("PURCHASE ORDER");
   const isDebitNote = Boolean(inv.noteNo && isPurchaseDoc) || String(comp.customTitle || inv.docTitle || "").toUpperCase().includes("DEBIT NOTE");
-  const isPurchaseBillOnly = isPurchaseDoc && !isDebitNote;
-  const docTitle = comp.customTitle || (isDebitNote ? "DEBIT NOTE (PURCHASE RETURN)" : (isPurchaseDoc ? "PURCHASE BILL" : (isSaleOrderDoc ? "SALE ORDER" : "TAX INVOICE")));
+  const isPurchaseBillOnly = isPurchaseDoc || isPurchaseOrderT || isDebitNote;
+  const docTitle = comp.customTitle || (isPurchaseOrderT ? "PURCHASE ORDER" : (isDebitNote ? "DEBIT NOTE (PURCHASE RETURN)" : (isPurchaseDoc ? "PURCHASE BILL" : (isSaleOrderDoc ? "SALE ORDER" : "TAX INVOICE"))));
   const copyLabel = comp.activeCopyLabel !== undefined ? comp.activeCopyLabel : (comp.enablePrintCopies ? (
     comp.copyOriginal !== false ? "ORIGINAL FOR RECIPIENT" :
     comp.copyDuplicate ? "DUPLICATE FOR TRANSPORTER" : "TRIPLICATE FOR SUPPLIER"
@@ -795,7 +798,7 @@ function renderUbitThermalDesign(templateId, invoice, company, bankAccount, qrUr
   const ewayBillNo = inv.ewayBillNo || inv.ewayBillNumber || "-";
   const vehicleNo = (comp.hideVehicleNo || inv.hideVehicleNo) ? "" : (inv.vehicleNo || inv.vehicleNumber || "");
   const einvoiceNo = inv.einvoiceNumber || inv.irn || inv.eInvoiceNo || "-";
-  const showThermalEinvQr = Boolean(QRComp) && (!isPurchaseDoc || einvoiceNo !== "-" || Boolean(inv.signedQrCode || inv.einvoiceQr));
+  const showThermalEinvQr = Boolean(QRComp) && !isPurchaseBillOnly;
   const einvoiceQr = inv.signedQrCode || inv.einvoiceQr || (einvoiceNo !== "-" ? einvoiceNo : ("GST-EINV|GSTIN:" + companyGstin + "|INV:" + invoiceNo + "|DT:" + invDate + "|AMT:" + Number(inv.grandTotal || 0).toFixed(2)));
 
   const partyName = inv.partyName || "ACME Enterprises";
@@ -837,7 +840,7 @@ function renderUbitThermalDesign(templateId, invoice, company, bankAccount, qrUr
   const isCreditNoteT = Boolean((inv.noteNo && !isPurchaseDoc) || String(docTitle || "").toUpperCase().includes("CREDIT NOTE"));
   const isChallanT = Boolean(comp.isDeliveryChallanDoc || inv.challanNo || String(docTitle || "").toUpperCase().includes("CHALLAN"));
   const hideThisAckT = Boolean((isSaleOrderT && comp.hideAckSaleOrder) || (isCreditNoteT && comp.hideAckCreditNote) || (isChallanT && comp.hideAckDeliveryChallan) || (isDebitNote && comp.hideAckDebitNote) || (!isSaleOrderT && !isCreditNoteT && !isChallanT && !isDebitNote && !isPurchaseDoc && comp.hideAckSales));
-  const shouldShowAck = !hideThisAckT && (isDebitNote ? (comp.showAcknowledgement !== false) : (typeof showAck === "boolean" ? showAck : Boolean(comp.showAcknowledgement)));
+  const shouldShowAck = !isPurchaseBillOnly && !hideThisAckT && (typeof showAck === "boolean" ? showAck : Boolean(comp.showAcknowledgement));
 
   return n.jsx("div", {
     className: "printable-area printable-invoice-wrapper ubit-paper-thermal ubit-inv-sheet bg-white mx-auto",
@@ -1205,7 +1208,8 @@ function renderUbitUnifiedDesign(templateId, invoice, company, bankAccount, qrUr
   const hasSupplierIrn = Boolean(inv.signedQrCode || inv.einvoiceQr || _hasVal(einvoiceNo));
   const einvoiceQr = inv.signedQrCode || inv.einvoiceQr || (_hasVal(einvoiceNo) ? einvoiceNo : ("GST-EINV|GSTIN:" + (comp.gstin || "33AABCS1429B1Z1") + "|INV:" + invoiceNo + "|DT:" + invDate + "|AMT:" + Number(inv.grandTotal || 0).toFixed(2)));
   const einvoiceVal = einvoiceQr;
-  const hasEinvoiceQrBox = Boolean(QRComp) && hasSupplierIrn && !hideEInvoice;
+  const isPurchaseGroup = isPurchaseDoc || isPurchaseOrder || isDebitNote;
+  const hasEinvoiceQrBox = Boolean(QRComp) && hasSupplierIrn && !hideEInvoice && !isPurchaseGroup;
   const isA6Portrait = false;
 
   const _isSampleInv = !inv.partyName;
@@ -1303,7 +1307,7 @@ function renderUbitUnifiedDesign(templateId, invoice, company, bankAccount, qrUr
 
   const upiQrPayload = `upi://pay?pa=${upiQrTarget}&pn=${encodeURIComponent(companyName)}&am=${cleanGrandTotal.toFixed(2)}&tn=${encodeURIComponent(invoiceNo)}&cu=INR`;
   const hideThisAck = Boolean((isSaleOrder && comp.hideAckSaleOrder) || (isCreditNoteDoc && comp.hideAckCreditNote) || (isDeliveryChallan && comp.hideAckDeliveryChallan) || (isDebitNote && comp.hideAckDebitNote) || (!isSaleOrder && !isCreditNoteDoc && !isDeliveryChallan && !isDebitNote && !isPurchaseDoc && comp.hideAckSales));
-  const shouldShowAck = !hideThisAck && (isDebitNote ? (comp.showAcknowledgement !== false) : (typeof showAck === "boolean" ? showAck : Boolean(comp.showAcknowledgement)));
+  const shouldShowAck = !isPurchaseGroup && !hideThisAck && (typeof showAck === "boolean" ? showAck : Boolean(comp.showAcknowledgement));
   const renderAckSlip = (ackTheme) => shouldShowAck ? renderUbitAckSlip(partyName, partyAddress, partyPhone, invoiceNo, invDate, cleanGrandTotal, companyName, n, vr, isSaleOrderDoc, ackTheme || pal.primary, spec) : null;
 
   // Scaled proportional column width helper (uses % or scaled compact widths so A5/A6 never overflow)
@@ -1334,9 +1338,9 @@ function renderUbitUnifiedDesign(templateId, invoice, company, bankAccount, qrUr
     const bLine = o.borderLine || ("1px solid " + pal.borderStrong);
     const padPx = o.pad || (spec.boxPadPx + "px");
     const cellBg = o.cellBg || "transparent";
-    const isPurchaseOnly = Boolean((o.isPurchaseDoc || isPurchaseDoc) && !isDebitNote && !isPurchaseOrder);
+    const isPurchaseOnly = Boolean(o.isPurchaseDoc || isPurchaseGroup);
     if (isPurchaseOnly) {
-      return n.jsxs("div", {
+      return n.jsx("div", {
         className: "ubit-footer-section ubit-purchase-inward-footer w-full",
         style: {
           width: "100%",
@@ -1344,33 +1348,24 @@ function renderUbitUnifiedDesign(templateId, invoice, company, bankAccount, qrUr
           padding: padPx,
           display: "flex",
           alignItems: "center",
-          justifyContent: "space-between",
+          justifyContent: "flex-start",
           gap: "12px",
           background: cellBg,
           ...(o.outerStyle || {})
         },
-        children: [
-          n.jsxs("div", {
-            style: { display: "flex", alignItems: "center", gap: "10px" },
-            children: [
-              n.jsx("div", {
-                style: { padding: "6px 12px", background: pal.tintSoft, border: "1px dashed " + pal.borderStrong, borderRadius: "4px", fontSize: spec.smallFontPx + "px", fontWeight: "800", color: pal.accentDark, textTransform: "uppercase", letterSpacing: "0.04em" },
-                children: "INWARD VOUCHER"
-              }),
-              n.jsx("div", {
-                style: { fontSize: spec.smallFontPx + "px", fontWeight: "600", color: pal.mutedInk },
-                children: "Checked & Verified"
-              })
-            ]
-          }),
-          o.showPaymentMode && n.jsxs("div", {
-            style: { textAlign: "right", fontSize: spec.smallFontPx + "px" },
-            children: [
-              n.jsx("span", { style: { fontSize: spec.microFontPx + "px", fontWeight: "800", textTransform: "uppercase", color: pal.mutedInk, marginRight: "6px" }, children: "PAYMENT MODE: " }),
-              n.jsx("strong", { style: { color: pal.ink }, children: paymentMode })
-            ]
-          })
-        ]
+        children: n.jsxs("div", {
+          style: { display: "flex", alignItems: "center", gap: "10px" },
+          children: [
+            n.jsx("div", {
+              style: { padding: "6px 12px", background: pal.tintSoft, border: "1px dashed " + pal.borderStrong, borderRadius: "4px", fontSize: spec.smallFontPx + "px", fontWeight: "800", color: pal.accentDark, textTransform: "uppercase", letterSpacing: "0.04em" },
+              children: "INWARD VOUCHER"
+            }),
+            n.jsx("div", {
+              style: { fontSize: spec.smallFontPx + "px", fontWeight: "600", color: pal.mutedInk },
+              children: "Checked & Verified"
+            })
+          ]
+        })
       });
     }
     const rowCols = isDebitNote
@@ -2455,7 +2450,7 @@ function renderUbitUnifiedDesign(templateId, invoice, company, bankAccount, qrUr
                         n.jsx("div", { style: { fontWeight: "800", fontSize: spec.baseFontPx + "px", marginTop: "2px" }, children: totalInWords })
                       ]
                     }),
-                    n.jsxs("div", {
+                    !isPurchaseGroup && n.jsxs("div", {
                       style: { marginTop: "8px", paddingTop: "6px", borderTop: cardBorder, display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: spec.smallFontPx + "px" },
                       children: [
                         n.jsx("span", { style: { color: pal.mutedInk, fontWeight: "600", textTransform: "uppercase", fontSize: spec.microFontPx + "px" }, children: "Payment Mode" }),
