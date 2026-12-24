@@ -1399,27 +1399,7 @@
       return sum + (qty * rate);
     }, 0);
 
-    // Same-period Financial Year comparison (Apr 1 -> today vs previous FY same period)
-    const fyStartYear = curMonth >= 3 ? curYear : curYear - 1;
-    const curFyStart = new Date(fyStartYear, 3, 1, 0, 0, 0, 0);
-    const curFyEnd = new Date(curYear, curMonth, now.getDate(), 23, 59, 59, 999);
-    const prevFyStart = new Date(fyStartYear - 1, 3, 1, 0, 0, 0, 0);
-    const prevFyEnd = new Date(curYear - 1, curMonth, now.getDate(), 23, 59, 59, 999);
-    const sumRange = (arr, startDt, endDt) => arr.reduce((acc, x) => {
-      const dt = parseMobileDate(x.date || x.createdAt);
-      if (!isNaN(dt.getTime()) && dt >= startDt && dt <= endDt) {
-        return acc + toNum(x.totalAmount || x.amount || x.grandTotal || 0);
-      }
-      return acc;
-    }, 0);
-    const curFySale = sumRange(txns, curFyStart, curFyEnd);
-    const prevFySale = sumRange(txns, prevFyStart, prevFyEnd);
-    const totalFySale = curFySale + prevFySale;
-    const curFyPct = totalFySale > 0 ? Math.round((curFySale / totalFySale) * 100) : 0;
-    const prevFyPct = totalFySale > 0 ? Math.round((prevFySale / totalFySale) * 100) : 0;
-    const yoyDiffPct = prevFySale > 0 ? Math.round(((curFySale - prevFySale) / prevFySale) * 100) : (curFySale > 0 ? 100 : 0);
-    const curFyLabel = `FY ${String(fyStartYear).slice(-2)}-${String(fyStartYear + 1).slice(-2)}`;
-    const prevFyLabel = `FY ${String(fyStartYear - 1).slice(-2)}-${String(fyStartYear).slice(-2)}`;
+    const netProfitMonth = curMonthSale - curMonthPurchase - curMonthExpense;
 
     return `
       <div class="m-kpi-grid">
@@ -1485,15 +1465,9 @@
           <div class="m-kpi-head" style="white-space:nowrap;">Stock In-Hand Value</div>
           <div class="m-kpi-amount" style="white-space:nowrap;font-size:clamp(12px,3.4vw,14px);">${fmtMoney(stockValue)}</div>
         </button>
-        <div class="m-kpi-card" style="display:flex;flex-direction:column;justify-content:space-between;min-width:0;">
-          <div class="m-kpi-head" style="justify-content:space-between;gap:4px;">
-            <span style="white-space:nowrap;">FY Comparison</span>
-            <span style="font-size:11px;font-weight:800;color:${yoyDiffPct >= 0 ? '#039855' : '#d92d20'};white-space:nowrap;">${yoyDiffPct >= 0 ? '↑' : '↓'} ${Math.abs(yoyDiffPct)}%</span>
-          </div>
-          <div style="display:flex;align-items:baseline;justify-content:space-between;gap:4px;margin-top:4px;font-size:10.5px;">
-            <span style="color:#64748b;white-space:nowrap;">${prevFyLabel}: <b style="color:#0f172a;">${prevFyPct}%</b></span>
-            <span style="color:#64748b;white-space:nowrap;">${curFyLabel}: <b style="color:#0f172a;">${curFyPct}%</b></span>
-          </div>
+        <div class="m-kpi-card" style="min-width:0;">
+          <div class="m-kpi-head" style="white-space:nowrap;">Net Profit (${monthName})</div>
+          <div class="m-kpi-amount" style="white-space:nowrap;font-size:clamp(12px,3.4vw,14px);color:${netProfitMonth >= 0 ? '#039855' : '#d92d20'};">${fmtMoney(netProfitMonth)}</div>
         </div>
       </div>
     `;
