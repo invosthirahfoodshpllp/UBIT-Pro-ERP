@@ -3756,14 +3756,16 @@
     const stage = document.getElementById('mInvPreviewStage');
     if (!vp || !sizer || !stage) return;
     const targetW = Number(stage.getAttribute('data-paper-w') || 760) || 760;
-    const availW = Math.max(240, vp.clientWidth - 16);
+    const availW = Math.max(240, vp.clientWidth);
     const scale = Math.min(1, availW / targetW);
     stage.style.width = targetW + 'px';
     stage.style.transformOrigin = 'top left';
     stage.style.transform = `scale(${scale})`;
     sizer.style.width = Math.round(targetW * scale) + 'px';
     const naturalH = stage.scrollHeight || stage.offsetHeight || 1075;
-    sizer.style.height = Math.ceil(naturalH * scale) + 'px';
+    const scaledH = Math.ceil(naturalH * scale);
+    const fillH = Math.max(scaledH, vp.clientHeight || 0);
+    sizer.style.height = fillH + 'px';
   }
 
   function switchInvoicePreviewTemplate(id, type, _tplId, overrideDocType) {

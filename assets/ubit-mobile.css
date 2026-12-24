@@ -1870,7 +1870,7 @@ body.m-modal-open .m-content {
 .m-inv-fullscreen-wrap {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 82px);
+  height: calc(100vh - 72px);
   min-height: 460px;
 }
 .m-inv-preview-viewport {
@@ -1879,27 +1879,30 @@ body.m-modal-open .m-content {
   width: 100%;
   background: #e2e8f0;
   border: 1px solid #cbd5e1;
-  border-radius: 10px;
-  padding: 8px;
+  border-radius: 8px;
+  padding: 0;
   overflow: auto;
   -webkit-overflow-scrolling: touch;
   box-sizing: border-box;
   display: flex;
-  justify-content: center;
-  align-items: flex-start;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: stretch;
 }
 .m-inv-fullscreen-wrap .m-pdf-actions-bar {
   flex: 0 0 auto;
-  margin-top: 10px;
+  margin-top: 8px;
   padding-top: 2px;
-  background: #fff;
+  background: transparent;
 }
 .m-inv-preview-sizer {
   position: relative;
-  margin: 0 auto;
+  width: 100%;
+  margin: 0;
   overflow: hidden;
   background: #fff;
-  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.16);
+  box-shadow: none;
+  flex: 1 1 auto;
 }
 .m-inv-preview-stage {
   background: #fff;

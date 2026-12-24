@@ -117,8 +117,8 @@ function getUbitPaperSpec(paperSize, orientation, customThermalWidth) {
       titlePx: +(12.5 * scale).toFixed(2),
       companyNamePx: +(13.5 * scale).toFixed(2),
       copyBadgePx: +(8.0 * scale).toFixed(2),
-      qrSize: Math.round(48 * scale),
-      upiQrSize: Math.round(52 * scale)
+      qrSize: Math.round(62 * scale),
+      upiQrSize: Math.round(78 * scale)
     };
   }
 
@@ -183,8 +183,8 @@ function getUbitPaperSpec(paperSize, orientation, customThermalWidth) {
     titlePx: 15,
     companyNamePx: 14,
     copyBadgePx: 9.5,
-    qrSize: 50,
-    upiQrSize: 46
+    qrSize: 64,
+    upiQrSize: 88
   };
 }
 
@@ -555,13 +555,21 @@ function renderUbitHeaderBillDetailsTable(doc, vr, n, themeColor, opts) {
   );
   const isCreditOrDebit = Boolean(d.noteNo || d.creditNoteNo || d.debitNoteNo || d.noteType || isDebitNoteDoc);
 
+  const _hasVal = v => v !== undefined && v !== null && String(v).trim() !== "" && String(v).trim() !== "-";
+  const _winMeta = (typeof window !== "undefined" && window.__ubitActiveCompanyData && window.__ubitActiveCompanyData.meta) || {};
+  const _fixedMeta = (!o.isDesignerPreview && typeof getFixedInvoiceDesign === "function") ? getFixedInvoiceDesign(o.company || (typeof window !== "undefined" && window.__ubitActiveCompanyData) || {}) : null;
+
+  const _optHideMktg = Boolean((o.hideMarketingPerson !== undefined ? o.hideMarketingPerson : (d.hideMarketingPerson || (_fixedMeta ? _fixedMeta.hideMarketingPerson : _winMeta.hideMarketingPerson))));
+  const _optHideEWay = Boolean((o.hideEWayBill !== undefined ? o.hideEWayBill : (d.hideEWayBill || (_fixedMeta ? _fixedMeta.hideEWayBill : _winMeta.hideEWayBill))));
+  const _optHideEInv = Boolean((o.hideEInvoice !== undefined ? o.hideEInvoice : (d.hideEInvoice || (_fixedMeta ? _fixedMeta.hideEInvoice : _winMeta.hideEInvoice))));
+  const _optHideVeh = Boolean((o.hideVehicleNo !== undefined ? o.hideVehicleNo : (d.hideVehicleNo || (_fixedMeta ? _fixedMeta.hideVehicleNo : _winMeta.hideVehicleNo))));
+
   const docDate = formatUbitDateValue(d.date || "27/10/2026", vr);
-  const dueDate = d.dueDate ? formatUbitDateValue(d.dueDate, vr) : "-";
-  const marketingPerson = d.marketingStaff || d.marketingPerson || d.salesRep || d.salesman || d.salesStaff || "-";
-  const ewayBill = d.ewayBillNo || d.ewayBill || d.ewayBillNumber || "-";
-  const _optHideVeh = Boolean((opts && opts.hideVehicleNo) || d.hideVehicleNo || (typeof window!=="undefined"&&window.__ubitActiveCompanyData&&window.__ubitActiveCompanyData.meta&&window.__ubitActiveCompanyData.meta.hideVehicleNo));
+  const dueDate = d.dueDate ? formatUbitDateValue(d.dueDate, vr) : "";
+  const marketingPerson = _optHideMktg ? "" : (d.marketingStaff || d.marketingPerson || d.salesRep || d.salesman || d.salesStaff || "");
+  const ewayBill = _optHideEWay ? "" : (d.ewayBillNo || d.ewayBill || d.ewayBillNumber || "");
   const vehicleNo = _optHideVeh ? "" : (d.vehicleNo || d.vehicleNumber || "");
-  const einvoice = d.einvoiceNumber || d.irn || d.eInvoiceNo || "-";
+  const einvoice = _optHideEInv ? "" : (d.einvoiceNumber || d.irn || d.eInvoiceNo || "");
 
   const docNoLabel = d.orderNo ? "Order No" : (d.challanNo ? "Challan No" : (isCreditOrDebit ? (isDebitNoteDoc ? "Debit Note No" : "Credit Note No") : "Invoice No"));
   const docDateLabel = d.orderNo ? "Order Date" : (d.challanNo ? "Challan Date" : (isCreditOrDebit ? "Note Date" : "Bill Date"));
@@ -594,6 +602,41 @@ function renderUbitHeaderBillDetailsTable(doc, vr, n, themeColor, opts) {
     ]
   });
 
+  const extraCells = [];
+  if (_hasVal(marketingPerson)) extraCells.push({ label: "Marketing Person", val: String(marketingPerson).trim(), isMono: false, isBreakAll: false });
+  if (_hasVal(dueDate)) extraCells.push({ label: "Due Date", val: dueDate, isMono: true, isBreakAll: false });
+  if (_hasVal(ewayBill)) extraCells.push({ label: "E-Way Bill No", val: String(ewayBill).trim(), isMono: true, isBreakAll: true });
+  if (_hasVal(einvoice)) extraCells.push({ label: "E-Invoice No", val: String(einvoice).trim(), isMono: true, isBreakAll: true });
+  if (_hasVal(vehicleNo)) extraCells.push({ label: "Vehicle No", val: String(vehicleNo).trim(), isMono: true, isBreakAll: false });
+
+  const extraRows = [];
+  for (let i = 0; i < extraCells.length; i += 2) {
+    const c1 = extraCells[i];
+    const c2 = extraCells[i + 1];
+    if (c2) {
+      extraRows.push(n.jsxs("tr", {
+        children: [
+          n.jsx("td", {
+            style: { borderRight: innerLine, borderBottom: innerLine, padding: cellPad, width: "50%", verticalAlign: "top", background: "#ffffff" },
+            children: makeCellContent(c1.label, c1.val, c1.isMono, c1.isBreakAll)
+          }),
+          n.jsx("td", {
+            style: { borderBottom: innerLine, padding: cellPad, width: "50%", verticalAlign: "top", background: "#ffffff" },
+            children: makeCellContent(c2.label, c2.val, c2.isMono, c2.isBreakAll)
+          })
+        ]
+      }, "meta_r_" + i));
+    } else {
+      extraRows.push(n.jsx("tr", {
+        children: n.jsx("td", {
+          colSpan: 2,
+          style: { borderBottom: innerLine, padding: cellPad, verticalAlign: "top", background: "#ffffff" },
+          children: makeCellContent(c1.label, c1.val, c1.isMono, c1.isBreakAll)
+        })
+      }, "meta_r_" + i));
+    }
+  }
+
   return n.jsx("table", {
     className: "ubit-header-details-table ubit-header-bill-meta-table w-full font-sans",
     style: {
@@ -620,37 +663,7 @@ function renderUbitHeaderBillDetailsTable(doc, vr, n, themeColor, opts) {
             })
           ]
         }),
-        n.jsxs("tr", {
-          children: [
-            n.jsx("td", {
-              style: { borderRight: innerLine, borderBottom: innerLine, padding: cellPad, width: "50%", verticalAlign: "top", background: "#ffffff" },
-              children: makeCellContent("Marketing Person", marketingPerson, false, false)
-            }),
-            n.jsx("td", {
-              style: { borderBottom: innerLine, padding: cellPad, width: "50%", verticalAlign: "top", background: "#ffffff" },
-              children: makeCellContent("Due Date", dueDate, true, false)
-            })
-          ]
-        }),
-        n.jsxs("tr", {
-          children: [
-            n.jsx("td", {
-              style: { borderRight: innerLine, borderBottom: vehicleNo ? innerLine : "none", padding: cellPad, width: "50%", verticalAlign: "top", background: "#ffffff" },
-              children: makeCellContent("E-Way Bill No", ewayBill, true, true)
-            }),
-            n.jsx("td", {
-              style: { borderBottom: vehicleNo ? innerLine : "none", padding: cellPad, width: "50%", verticalAlign: "top", background: "#ffffff" },
-              children: makeCellContent("E-Invoice No", einvoice, true, true)
-            })
-          ]
-        }),
-        vehicleNo ? n.jsx("tr", {
-          children: n.jsx("td", {
-            colSpan: 2,
-            style: { padding: cellPad, verticalAlign: "top", background: "#ffffff" },
-            children: makeCellContent("Vehicle No", vehicleNo, true, false)
-          })
-        }) : null
+        ...extraRows
       ]
     })
   });
@@ -891,12 +904,12 @@ function renderUbitThermalDesign(templateId, invoice, company, bankAccount, qrUr
               style: { display: "flex", justifyContent: "space-between", fontFamily: "'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif", fontVariantNumeric: "tabular-nums lining-nums", gap: "4px", color: pal.mutedInk },
               children: [
                 n.jsxs("span", { children: ["Due Date: ", n.jsx("strong", { style: { color: pal.ink }, children: dueDate })] }),
-                n.jsxs("span", { children: ["Mktg: ", n.jsx("strong", { style: { color: pal.ink }, children: marketingPerson })] })
+                (marketingPerson && marketingPerson !== "-" && !comp.hideMarketingPerson) ? n.jsxs("span", { children: ["Mktg: ", n.jsx("strong", { style: { color: pal.ink }, children: marketingPerson })] }) : null
               ]
             }),
-            n.jsxs("div", { style: { fontFamily: "'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif", fontVariantNumeric: "tabular-nums lining-nums", overflowWrap: "anywhere" }, children: ["E-Way Bill No: ", n.jsx("strong", { children: ewayBillNo })] }),
+            (ewayBillNo && ewayBillNo !== "-" && !comp.hideEWayBill) ? n.jsxs("div", { style: { fontFamily: "'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif", fontVariantNumeric: "tabular-nums lining-nums", overflowWrap: "anywhere" }, children: ["E-Way Bill No: ", n.jsx("strong", { children: ewayBillNo })] }) : null,
             vehicleNo ? n.jsxs("div", { style: { fontFamily: "'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif", fontVariantNumeric: "tabular-nums lining-nums", overflowWrap: "anywhere" }, children: ["Vehicle No: ", n.jsx("strong", { children: vehicleNo })] }) : null,
-            n.jsxs("div", { style: { fontFamily: "'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif", fontVariantNumeric: "tabular-nums lining-nums", overflowWrap: "anywhere" }, children: ["E-Invoice No: ", n.jsx("strong", { children: einvoiceNo })] }),
+            (einvoiceNo && einvoiceNo !== "-" && !comp.hideEInvoice) ? n.jsxs("div", { style: { fontFamily: "'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif", fontVariantNumeric: "tabular-nums lining-nums", overflowWrap: "anywhere" }, children: ["E-Invoice No: ", n.jsx("strong", { children: einvoiceNo })] }) : null,
             QRComp && n.jsx("div", { style: { textAlign: "center", marginTop: "4px" }, children: renderUbitEInvoiceQR(einvoiceQr, n, spec, comp) })
           ]
         }),
@@ -1114,6 +1127,7 @@ function getFixedInvoiceDesign(comp) {
     hideEWayBill: (stored && typeof stored.hideEWayBill === "boolean") ? stored.hideEWayBill : Boolean(meta.hideEWayBill || c.hideEWayBill),
     hideEInvoice: (stored && typeof stored.hideEInvoice === "boolean") ? stored.hideEInvoice : Boolean(meta.hideEInvoice || c.hideEInvoice),
     hideVehicleNo: (stored && typeof stored.hideVehicleNo === "boolean") ? stored.hideVehicleNo : Boolean(meta.hideVehicleNo || c.hideVehicleNo),
+    hideMarketingPerson: (stored && typeof stored.hideMarketingPerson === "boolean") ? stored.hideMarketingPerson : Boolean(meta.hideMarketingPerson || c.hideMarketingPerson),
     showAcknowledgement: (stored && typeof stored.showAcknowledgement === "boolean") ? stored.showAcknowledgement : (meta.showAcknowledgement !== false && meta.showAckSlip !== false),
     hideAckSales: (stored && typeof stored.hideAckSales === "boolean") ? stored.hideAckSales : Boolean(meta.hideAckSales),
     hideAckSaleOrder: (stored && typeof stored.hideAckSaleOrder === "boolean") ? stored.hideAckSaleOrder : Boolean(meta.hideAckSaleOrder),
@@ -1178,18 +1192,20 @@ function renderUbitUnifiedDesign(templateId, invoice, company, bankAccount, qrUr
   const hideEInvoice = isDesignerPreview ? Boolean(comp.hideEInvoice || inv.hideEInvoice) : Boolean(fixedDesign ? fixedDesign.hideEInvoice : (comp.hideEInvoice || inv.hideEInvoice));
   const hideEWayBill = isDesignerPreview ? Boolean(comp.hideEWayBill || inv.hideEWayBill) : Boolean(fixedDesign ? fixedDesign.hideEWayBill : (comp.hideEWayBill || inv.hideEWayBill));
   const hideVehicleNo = isDesignerPreview ? Boolean(comp.hideVehicleNo || inv.hideVehicleNo) : Boolean(fixedDesign ? fixedDesign.hideVehicleNo : (comp.hideVehicleNo || inv.hideVehicleNo));
+  const hideMarketingPerson = isDesignerPreview ? Boolean(comp.hideMarketingPerson || inv.hideMarketingPerson) : Boolean(fixedDesign ? fixedDesign.hideMarketingPerson : (comp.hideMarketingPerson || inv.hideMarketingPerson));
 
   const invoiceNo = inv.invoiceNo || inv.orderNo || inv.noteNo || inv.billNo || inv.challanNo || "NT/26-27/4610";
   const invDate = formatUbitDateValue(inv.date || "27-10-2026", vr);
   const dueDate = formatUbitDateValue(inv.dueDate, vr);
-  const marketingStaff = inv.marketingStaff || inv.marketingPerson || inv.salesman || inv.salesStaff || "-";
-  const ewayBillNo = inv.ewayBillNo || inv.ewayBillNumber || "-";
-  const vehicleNo = inv.vehicleNo || inv.vehicleNumber || "";
-  const einvoiceNo = inv.einvoiceNumber || inv.irn || inv.eInvoiceNo || "-";
-  const hasSupplierIrn = Boolean(inv.signedQrCode || inv.einvoiceQr || (einvoiceNo && einvoiceNo !== "-"));
-  const einvoiceQr = inv.signedQrCode || inv.einvoiceQr || (einvoiceNo !== "-" ? einvoiceNo : ("GST-EINV|GSTIN:" + (comp.gstin || "33AABCS1429B1Z1") + "|INV:" + invoiceNo + "|DT:" + invDate + "|AMT:" + Number(inv.grandTotal || 0).toFixed(2)));
+  const _hasVal = v => v !== undefined && v !== null && String(v).trim() !== "" && String(v).trim() !== "-";
+  const marketingStaff = hideMarketingPerson ? "" : (inv.marketingStaff || inv.marketingPerson || inv.salesman || inv.salesStaff || "");
+  const ewayBillNo = hideEWayBill ? "" : (inv.ewayBillNo || inv.ewayBillNumber || "");
+  const vehicleNo = hideVehicleNo ? "" : (inv.vehicleNo || inv.vehicleNumber || "");
+  const einvoiceNo = hideEInvoice ? "" : (inv.einvoiceNumber || inv.irn || inv.eInvoiceNo || "");
+  const hasSupplierIrn = Boolean(inv.signedQrCode || inv.einvoiceQr || _hasVal(einvoiceNo));
+  const einvoiceQr = inv.signedQrCode || inv.einvoiceQr || (_hasVal(einvoiceNo) ? einvoiceNo : ("GST-EINV|GSTIN:" + (comp.gstin || "33AABCS1429B1Z1") + "|INV:" + invoiceNo + "|DT:" + invDate + "|AMT:" + Number(inv.grandTotal || 0).toFixed(2)));
   const einvoiceVal = einvoiceQr;
-  const hasEinvoiceQrBox = Boolean(QRComp) && hasSupplierIrn;
+  const hasEinvoiceQrBox = Boolean(QRComp) && hasSupplierIrn && !hideEInvoice;
   const isA6Portrait = false;
 
   const _isSampleInv = !inv.partyName;
@@ -1419,7 +1435,7 @@ function renderUbitUnifiedDesign(templateId, invoice, company, bankAccount, qrUr
               },
               children: [
                 QRComp && n.jsx("div", {
-                  style: { padding: "3px", background: "#ffffff", border: "1px solid " + pal.borderSoft, borderRadius: "4px", display: "inline-flex" },
+                  style: { padding: "4px", background: "#ffffff", border: "1px solid " + pal.borderSoft, borderRadius: "4px", display: "inline-flex" },
                   children: n.jsx(QRComp, { value: upiQrPayload, size: spec.upiQrSize, level: "M" })
                 }),
                 n.jsx("div", {
@@ -1558,7 +1574,7 @@ function renderUbitUnifiedDesign(templateId, invoice, company, bankAccount, qrUr
                 }),
                 n.jsx("div", {
                   style: { paddingLeft: Math.round(8 * spec.scale) + "px", minWidth: 0 },
-                  children: renderUbitHeaderBillDetailsTable(inv, vr, n, pal.primary, { spec, borderColor: pal.borderStrong, hideEWayBill, hideEInvoice, hideVehicleNo, isDebitNote, isPurchaseDoc })
+                  children: renderUbitHeaderBillDetailsTable(inv, vr, n, pal.primary, { spec, borderColor: pal.borderStrong, hideEWayBill, hideEInvoice, hideVehicleNo, hideMarketingPerson, isDesignerPreview, isDebitNote, isPurchaseDoc })
                 })
               ]
             }),
@@ -1721,7 +1737,7 @@ function renderUbitUnifiedDesign(templateId, invoice, company, bankAccount, qrUr
                       style: { borderBottom: greyBorder, padding: Math.round(4 * spec.scale) + "px " + Math.round(8 * spec.scale) + "px", background: pal.tintSoft, fontWeight: "900", fontSize: Math.round(11 * spec.scale) + "px", color: pal.accentDark, textTransform: "uppercase", letterSpacing: "0.04em" },
                       children: "INVOICE DETAILS"
                     }),
-                    renderUbitHeaderBillDetailsTable(inv, vr, n, pal.primary, { spec, borderColor: "#cbd5e1", noOuterBorder: true, hideEWayBill, hideEInvoice, hideVehicleNo, isDebitNote, isPurchaseDoc })
+                    renderUbitHeaderBillDetailsTable(inv, vr, n, pal.primary, { spec, borderColor: "#cbd5e1", noOuterBorder: true, hideEWayBill, hideEInvoice, hideVehicleNo, hideMarketingPerson, isDesignerPreview, isDebitNote, isPurchaseDoc })
                   ]
                 })
               ]
@@ -1950,10 +1966,10 @@ function renderUbitUnifiedDesign(templateId, invoice, company, bankAccount, qrUr
                     n.jsxs("div", { style: { display: "flex", justifyContent: "space-between", gap: "8px", borderBottom: serifBorder, paddingBottom: "3px", marginBottom: "3px" }, children: [n.jsx("span", { children: "Invoice No :" }), n.jsx("strong", { style: { fontFamily: "'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif", fontVariantNumeric: "tabular-nums lining-nums", textAlign: "right" }, children: invoiceNo })] }),
                     n.jsxs("div", { style: { display: "flex", justifyContent: "space-between", gap: "8px", borderBottom: serifBorder, paddingBottom: "3px", marginBottom: "3px" }, children: [n.jsx("span", { children: "Bill Date :" }), n.jsx("strong", { style: { fontFamily: "'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif", fontVariantNumeric: "tabular-nums lining-nums", textAlign: "right", whiteSpace: "nowrap" }, children: invDate })] }),
                     n.jsxs("div", { style: { display: "flex", justifyContent: "space-between", gap: "8px", borderBottom: serifBorder, paddingBottom: "3px", marginBottom: "3px" }, children: [n.jsx("span", { children: "Due Date :" }), n.jsx("strong", { style: { fontFamily: "'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif", fontVariantNumeric: "tabular-nums lining-nums", textAlign: "right", whiteSpace: "nowrap" }, children: dueDate })] }),
-                    n.jsxs("div", { style: { display: "flex", justifyContent: "space-between", gap: "8px", borderBottom: serifBorder, paddingBottom: "3px", marginBottom: "3px" }, children: [n.jsx("span", { children: "Marketing Person :" }), n.jsx("strong", { style: { textAlign: "right" }, children: marketingStaff })] }),
-                    n.jsxs("div", { style: { display: "flex", justifyContent: "space-between", gap: "8px", borderBottom: serifBorder, paddingBottom: "3px", marginBottom: "3px" }, children: [n.jsx("span", { children: "E-Way Bill No :" }), n.jsx("strong", { style: { fontFamily: "'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif", fontVariantNumeric: "tabular-nums lining-nums", textAlign: "right", overflowWrap: "anywhere" }, children: ewayBillNo })] }),
-                    vehicleNo ? n.jsxs("div", { style: { display: "flex", justifyContent: "space-between", gap: "8px", borderBottom: serifBorder, paddingBottom: "3px", marginBottom: "3px" }, children: [n.jsx("span", { children: "Vehicle No :" }), n.jsx("strong", { style: { fontFamily: "'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif", fontVariantNumeric: "tabular-nums lining-nums", textAlign: "right", overflowWrap: "anywhere" }, children: vehicleNo })] }) : null,
-                    n.jsxs("div", { style: { display: "flex", justifyContent: "space-between", gap: "8px", borderBottom: serifBorder, paddingBottom: "3px", marginBottom: "3px" }, children: [n.jsx("span", { style: { whiteSpace: "nowrap" }, children: "E-Invoice No :" }), n.jsx("strong", { style: { fontFamily: "'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif", fontVariantNumeric: "tabular-nums lining-nums", textAlign: "right", overflowWrap: "anywhere", wordBreak: "break-all" }, children: einvoiceNo })] }),
+                    _hasVal(marketingStaff) ? n.jsxs("div", { style: { display: "flex", justifyContent: "space-between", gap: "8px", borderBottom: serifBorder, paddingBottom: "3px", marginBottom: "3px" }, children: [n.jsx("span", { children: "Marketing Person :" }), n.jsx("strong", { style: { textAlign: "right" }, children: marketingStaff })] }) : null,
+                    _hasVal(ewayBillNo) ? n.jsxs("div", { style: { display: "flex", justifyContent: "space-between", gap: "8px", borderBottom: serifBorder, paddingBottom: "3px", marginBottom: "3px" }, children: [n.jsx("span", { children: "E-Way Bill No :" }), n.jsx("strong", { style: { fontFamily: "'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif", fontVariantNumeric: "tabular-nums lining-nums", textAlign: "right", overflowWrap: "anywhere" }, children: ewayBillNo })] }) : null,
+                    _hasVal(vehicleNo) ? n.jsxs("div", { style: { display: "flex", justifyContent: "space-between", gap: "8px", borderBottom: serifBorder, paddingBottom: "3px", marginBottom: "3px" }, children: [n.jsx("span", { children: "Vehicle No :" }), n.jsx("strong", { style: { fontFamily: "'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif", fontVariantNumeric: "tabular-nums lining-nums", textAlign: "right", overflowWrap: "anywhere" }, children: vehicleNo })] }) : null,
+                    _hasVal(einvoiceNo) ? n.jsxs("div", { style: { display: "flex", justifyContent: "space-between", gap: "8px", borderBottom: serifBorder, paddingBottom: "3px", marginBottom: "3px" }, children: [n.jsx("span", { style: { whiteSpace: "nowrap" }, children: "E-Invoice No :" }), n.jsx("strong", { style: { fontFamily: "'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif", fontVariantNumeric: "tabular-nums lining-nums", textAlign: "right", overflowWrap: "anywhere", wordBreak: "break-all" }, children: einvoiceNo })] }) : null,
                     n.jsxs("div", { style: { display: "flex", justifyContent: "space-between", gap: "8px" }, children: [n.jsx("span", { children: "State / Place of Supply :" }), n.jsx("strong", { style: { textAlign: "right" }, children: companyState })] })
                   ]
                 }),
@@ -2140,7 +2156,7 @@ function renderUbitUnifiedDesign(templateId, invoice, company, bankAccount, qrUr
                 n.jsxs("div", {
                   style: { padding: 0, display: "flex", flexDirection: "column", justifyContent: "space-between", minWidth: 0 },
                   children: [
-                    renderUbitHeaderBillDetailsTable(inv, vr, n, pal.primary, { spec, borderColor: pal.borderStrong, noOuterBorder: true, hideEWayBill, hideEInvoice, hideVehicleNo, isDebitNote, isPurchaseDoc }),
+                    renderUbitHeaderBillDetailsTable(inv, vr, n, pal.primary, { spec, borderColor: pal.borderStrong, noOuterBorder: true, hideEWayBill, hideEInvoice, hideVehicleNo, hideMarketingPerson, isDesignerPreview, isDebitNote, isPurchaseDoc }),
                     !hideBalanceDue && n.jsxs("div", {
                       style: { display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: darkBorder, padding: "4px 8px", background: pal.tintSoft },
                       children: [
@@ -2320,7 +2336,7 @@ function renderUbitUnifiedDesign(templateId, invoice, company, bankAccount, qrUr
                     }),
                     n.jsx("div", {
                       style: { minWidth: 0 },
-                      children: renderUbitHeaderBillDetailsTable(inv, vr, n, pal.primary, { spec, borderColor: pal.borderSoft, hideEWayBill, hideEInvoice, hideVehicleNo, isDebitNote, isPurchaseDoc })
+                      children: renderUbitHeaderBillDetailsTable(inv, vr, n, pal.primary, { spec, borderColor: pal.borderSoft, hideEWayBill, hideEInvoice, hideVehicleNo, hideMarketingPerson, isDesignerPreview, isDebitNote, isPurchaseDoc })
                     })
                   ]
                 })
@@ -2526,7 +2542,7 @@ function renderUbitUnifiedDesign(templateId, invoice, company, bankAccount, qrUr
               }),
               n.jsx("div", {
                 style: { padding: 0, minWidth: 0 },
-                children: renderUbitHeaderBillDetailsTable(inv, vr, n, pal.primary, { spec, borderColor: pal.borderStrong, noOuterBorder: true, hideEWayBill, hideEInvoice, hideVehicleNo, isDebitNote, isPurchaseDoc })
+                children: renderUbitHeaderBillDetailsTable(inv, vr, n, pal.primary, { spec, borderColor: pal.borderStrong, noOuterBorder: true, hideEWayBill, hideEInvoice, hideVehicleNo, hideMarketingPerson, isDesignerPreview, isDebitNote, isPurchaseDoc })
               })
             ]
           }),
