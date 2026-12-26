@@ -139,6 +139,33 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
+        public void saveAndOpenPdf(String base64Pdf, String fileName, String title) {
+            runOnUiThread(() -> {
+                try {
+                    File pdfFile = writeTempPdf(base64Pdf, fileName);
+                    Uri uri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".fileprovider", pdfFile);
+                    Intent viewIntent = new Intent(Intent.ACTION_VIEW);
+                    viewIntent.setDataAndType(uri, "application/pdf");
+                    viewIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    Intent chooser = Intent.createChooser(viewIntent, (title != null && !title.trim().isEmpty()) ? ("Open " + title.trim()) : "Open PDF");
+                    chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivity(chooser);
+                } catch (Exception ignored) {
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void savePdf(String base64Pdf, String fileName) {
+            saveAndOpenPdf(base64Pdf, fileName, fileName);
+        }
+
+        @JavascriptInterface
+        public void downloadPdf(String base64Pdf, String fileName) {
+            saveAndOpenPdf(base64Pdf, fileName, fileName);
+        }
+
+        @JavascriptInterface
         public void sharePdf(String base64Pdf, String fileName, String title, String text) {
             runOnUiThread(() -> {
                 try {

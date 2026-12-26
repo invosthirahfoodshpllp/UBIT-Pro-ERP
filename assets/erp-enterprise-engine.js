@@ -14385,4 +14385,215 @@ window.__ubitDownloadFYStatementsToFolders = async function(opts) {
     }
     setInterval(ensurePartiesToolbarBtn, 1500);
   })();
+
+  /* ========================================================================
+   * ADDITIONAL CHARGES SETTINGS (Website — right after Prefix & Suffix)
+   * Shared schema with Mobile App: company.meta.additionalChargesConfig
+   * ======================================================================== */
+  (function initWebsiteAdditionalChargesSettings() {
+    const DEFAULT_ROWS = [
+      { id: 'chg_1', enabled: true, title: 'Freight / Transport' },
+      { id: 'chg_2', enabled: true, title: 'Packing Charges' },
+      { id: 'chg_3', enabled: false, title: 'Loading & Unloading' },
+      { id: 'chg_4', enabled: false, title: 'Delivery Charges' },
+      { id: 'chg_5', enabled: false, title: 'Handling Charges' }
+    ];
+
+    function escH(s) {
+      return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function getActiveRef() {
+      let id = window.__ubitActiveCompanyId || '';
+      if (!id) {
+        try {
+          const sess = JSON.parse(sessionStorage.getItem('gst_erp_session_auth') || localStorage.getItem('gst_erp_session_auth') || '{}');
+          if (sess && sess.currentCompany && sess.currentCompany.id) id = sess.currentCompany.id;
+          else if (sess && typeof sess.currentCompany === 'string') id = sess.currentCompany;
+        } catch (e) {}
+      }
+      if (!id) id = 'comp_demo';
+      let isDemo = id === 'comp_demo' || id === 'comp_demo_workspace';
+      let raw = '';
+      try {
+        raw = isDemo
+          ? (sessionStorage.getItem('ubit_erp_cloud_company_' + id) || sessionStorage.getItem('ubit_erp_cloud_company_comp_demo') || localStorage.getItem('ubit_erp_cloud_company_' + id) || '')
+          : (localStorage.getItem('ubit_erp_cloud_company_' + id) || '');
+      } catch (e) {}
+      let data = {};
+      try { if (raw) data = JSON.parse(raw) || {}; } catch (e) {}
+      return { id, isDemo, data };
+    }
+
+    function getConfig(data) {
+      const saved = data && data.meta && data.meta.additionalChargesConfig;
+      const applies = (saved && saved.appliesTo) || {};
+      const savedRows = (saved && Array.isArray(saved.rows)) ? saved.rows : [];
+      return {
+        enabled: saved && saved.enabled !== undefined ? Boolean(saved.enabled) : true,
+        appliesTo: {
+          sale: applies.sale !== undefined ? Boolean(applies.sale) : true,
+          saleOrder: applies.saleOrder !== undefined ? Boolean(applies.saleOrder) : true,
+          creditNote: applies.creditNote !== undefined ? Boolean(applies.creditNote) : true,
+          deliveryChallan: applies.deliveryChallan !== undefined ? Boolean(applies.deliveryChallan) : true
+        },
+        rows: DEFAULT_ROWS.map((def, i) => {
+          const sr = savedRows[i] || savedRows.find(x => x && x.id === def.id) || {};
+          return {
+            id: sr.id || def.id,
+            enabled: sr.enabled !== undefined ? Boolean(sr.enabled) : def.enabled,
+            title: sr.title !== undefined ? String(sr.title) : def.title
+          };
+        })
+      };
+    }
+
+    function saveConfig(ref, cfg) {
+      if (!ref.data || typeof ref.data !== 'object') ref.data = {};
+      if (!ref.data.meta || typeof ref.data.meta !== 'object') ref.data.meta = {};
+      const clean = {
+        enabled: Boolean(cfg.enabled),
+        appliesTo: Object.assign({}, cfg.appliesTo),
+        rows: cfg.rows.slice(0, 5).map((r, i) => ({
+          id: r.id || ('chg_' + (i + 1)),
+          enabled: Boolean(r.enabled),
+          title: String(r.title || '').trim()
+        }))
+      };
+      ref.data.meta.additionalChargesConfig = clean;
+      ref.data.meta.additionalChargeCategories = clean.rows
+        .filter(r => r.enabled && r.title)
+        .map(r => ({ name: r.title, withTax: false, taxRate: 0 }));
+      try {
+        const json = JSON.stringify(ref.data);
+        if (ref.isDemo) {
+          sessionStorage.setItem('ubit_erp_cloud_company_' + ref.id, json);
+          sessionStorage.setItem('ubit_erp_cloud_company_comp_demo', json);
+        }
+        localStorage.setItem('ubit_erp_cloud_company_' + ref.id, json);
+        window.dispatchEvent(new CustomEvent('ubit:company-meta-updated', { detail: { companyId: ref.id, meta: ref.data.meta } }));
+      } catch (e) {}
+    }
+
+    window.__ubitOpenAdditionalChargesModal = function () {
+      const old = document.getElementById('ubit-web-addchg-modal');
+      if (old) old.remove();
+      const ref = getActiveRef();
+      const cfg = getConfig(ref.data);
+
+      const overlay = document.createElement('div');
+      overlay.id = 'ubit-web-addchg-modal';
+      overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;';
+      overlay.innerHTML = `
+        <div style="background:#fff;border-radius:12px;width:100%;max-width:520px;max-height:90vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,0.28);font-family:system-ui,-apple-system,sans-serif;color:#0f172a;">
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid #e2e8f0;background:#10263c;color:#fff;border-radius:12px 12px 0 0;">
+            <strong style="font-size:15px;">Additional Charges Settings</strong>
+            <button type="button" id="ubitAddChgClose" style="border:none;background:none;color:#fff;font-size:18px;cursor:pointer;line-height:1;">✕</button>
+          </div>
+          <div style="padding:16px 18px;display:flex;flex-direction:column;gap:12px;">
+            <label style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;font-size:13px;font-weight:700;cursor:pointer;">
+              <span>Enable Additional Charges</span>
+              <input type="checkbox" id="ubitAddChgMaster" ${cfg.enabled ? 'checked' : ''} style="width:16px;height:16px;" />
+            </label>
+            <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:8px;">
+              <div style="font-size:12px;font-weight:700;color:#334155;margin-bottom:8px;">Default For Documents</div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px;">
+                <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="ubitAddChgDoc_sale" ${cfg.appliesTo.sale ? 'checked' : ''} /><span>Sales</span></label>
+                <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="ubitAddChgDoc_saleOrder" ${cfg.appliesTo.saleOrder ? 'checked' : ''} /><span>Sale Order</span></label>
+                <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="ubitAddChgDoc_creditNote" ${cfg.appliesTo.creditNote ? 'checked' : ''} /><span>Credit Note</span></label>
+                <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="ubitAddChgDoc_deliveryChallan" ${cfg.appliesTo.deliveryChallan ? 'checked' : ''} /><span>Delivery Challan</span></label>
+              </div>
+            </div>
+            <div style="font-size:11px;color:#475569;font-weight:600;">Configure up to 5 default rows. Charges appear on transactions only when a value is entered.</div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              ${cfg.rows.map((r, i) => `
+                <div style="display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center;padding:8px 10px;border:1px solid #e2e8f0;border-radius:8px;">
+                  <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer;">
+                    <input type="checkbox" id="ubitAddChgEn_${i}" ${r.enabled ? 'checked' : ''} />
+                    <span>#${i + 1}</span>
+                  </label>
+                  <input type="text" id="ubitAddChgTitle_${i}" value="${escH(r.title)}" ${r.enabled ? '' : 'disabled'} placeholder="Enter charge title" style="width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;box-sizing:border-box;" />
+                </div>
+              `).join('')}
+            </div>
+            <div style="display:flex;justify-content:flex-end;gap:8px;padding-top:8px;border-top:1px solid #e2e8f0;">
+              <button type="button" id="ubitAddChgCancel" style="padding:8px 14px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">Cancel</button>
+              <button type="button" id="ubitAddChgSave" style="padding:8px 16px;border:none;background:#10263c;color:#fff;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">Save Additional Charges</button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(overlay);
+      const close = () => overlay.remove();
+      overlay.querySelector('#ubitAddChgClose').onclick = close;
+      overlay.querySelector('#ubitAddChgCancel').onclick = close;
+      overlay.onclick = (ev) => { if (ev.target === overlay) close(); };
+      for (let i = 0; i < 5; i++) {
+        const chk = overlay.querySelector('#ubitAddChgEn_' + i);
+        const inp = overlay.querySelector('#ubitAddChgTitle_' + i);
+        if (chk && inp) chk.onchange = () => { inp.disabled = !chk.checked; };
+      }
+      overlay.querySelector('#ubitAddChgSave').onclick = () => {
+        const next = {
+          enabled: Boolean(overlay.querySelector('#ubitAddChgMaster').checked),
+          appliesTo: {
+            sale: Boolean(overlay.querySelector('#ubitAddChgDoc_sale').checked),
+            saleOrder: Boolean(overlay.querySelector('#ubitAddChgDoc_saleOrder').checked),
+            creditNote: Boolean(overlay.querySelector('#ubitAddChgDoc_creditNote').checked),
+            deliveryChallan: Boolean(overlay.querySelector('#ubitAddChgDoc_deliveryChallan').checked)
+          },
+          rows: cfg.rows.map((r, i) => ({
+            id: r.id,
+            enabled: Boolean(overlay.querySelector('#ubitAddChgEn_' + i).checked),
+            title: String(overlay.querySelector('#ubitAddChgTitle_' + i).value || '').trim()
+          }))
+        };
+        saveConfig(ref, next);
+        close();
+        alert('Additional Charges settings saved.');
+      };
+    };
+
+    function injectAdditionalChargesButtons() {
+      try {
+        // 1. In Settings -> Invoice Template Designer tabs right after "Invoice Numbering" / "Prefix & Suffix"
+        if (!document.getElementById('ubit-web-addchg-tab-btn')) {
+          const btns = document.querySelectorAll('button');
+          for (let i = 0; i < btns.length; i++) {
+            const b = btns[i];
+            const txt = (b.textContent || '').trim();
+            if (/^(Invoice Numbering|Prefix\s*&\s*Suffix)$/i.test(txt)) {
+              const newBtn = document.createElement('button');
+              newBtn.id = 'ubit-web-addchg-tab-btn';
+              newBtn.type = 'button';
+              newBtn.textContent = 'Additional Charges';
+              newBtn.className = b.className;
+              newBtn.style.cssText = 'cursor:pointer;white-space:nowrap;';
+              newBtn.onclick = (ev) => { ev.stopPropagation(); window.__ubitOpenAdditionalChargesModal(); };
+              b.insertAdjacentElement('afterend', newBtn);
+              break;
+            }
+          }
+        }
+        // 2. Also add in Settings sidebar submenu right after "Invoice Template Designer" if visible
+        if (!document.getElementById('ubit-web-addchg-sidebar-btn')) {
+          const items = document.querySelectorAll('aside div, nav div');
+          for (let i = 0; i < items.length; i++) {
+            const el = items[i];
+            if (el.children.length === 1 && (el.textContent || '').trim() === 'Invoice Template Designer') {
+              const row = document.createElement('div');
+              row.id = 'ubit-web-addchg-sidebar-btn';
+              row.className = el.className;
+              row.innerHTML = '<span>Additional Charges</span>';
+              row.onclick = (ev) => { ev.stopPropagation(); window.__ubitOpenAdditionalChargesModal(); };
+              el.insertAdjacentElement('afterend', row);
+              break;
+            }
+          }
+        }
+      } catch (e) {}
+    }
+
+    setInterval(injectAdditionalChargesButtons, 1200);
+  })();
 })();

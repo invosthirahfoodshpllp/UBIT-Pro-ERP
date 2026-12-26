@@ -1657,6 +1657,9 @@
           <button type="button" class="m-menu-row" onclick="UbitMobile.openPrefixSuffixSettings()">
             <span class="m-menu-left">Prefix &amp; Suffix</span><span>›</span>
           </button>
+          <button type="button" class="m-menu-row" onclick="UbitMobile.openAdditionalChargesSettings()">
+            <span class="m-menu-left">Additional Charges</span><span>›</span>
+          </button>
           <button type="button" class="m-menu-row" onclick="UbitMobile.openSettings()">
             <span class="m-menu-left">Settings</span><span>›</span>
           </button>
@@ -1982,6 +1985,7 @@
     taxMode: 'exclusive',
     billDiscount: 0,
     additionalCharges: 0,
+    additionalChargeValues: {},
     linkedMap: {}, // billId -> allocatedAmount
     amountLocked: false,
     showMoreDetails: false
@@ -2280,12 +2284,15 @@
       const finalPrice = txnFormState.taxMode === 'inclusive'
         ? toNum(r.price)
         : Number((toNum(r.price) * (1 + gst / 100)).toFixed(2));
-      const label = r.name ? `${r.code ? `[${r.code}] ` : ''}${r.name}` : 'Tap to search & select item...';
+      const itemInputVal = r.name ? `${r.code ? `[${r.code}] ` : ''}${r.name}` : '';
       return `
         <div class="m-web-item-row">
           <div class="m-web-item-row-top">
             <span class="m-web-row-num">#${idx + 1}</span>
-            <button type="button" class="m-web-input" style="flex:1;text-align:left;background:#fff;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:${r.name ? '700' : '500'};color:${r.name ? '#0f172a' : '#64748b'};" onclick="UbitMobile.openTxnItemPicker(${idx})">${esc(label)}</button>
+            <div class="m-txn-inline-wrap">
+              <input type="text" id="mTxnItemInput_${idx}" class="m-web-input" value="${esc(itemInputVal)}" placeholder="Type item name or code..." autocomplete="off" style="font-weight:${r.name ? '700' : '500'};color:#0f172a;" oninput="UbitMobile.onTxnInlineItemSearch(${idx}, this.value)" onfocus="UbitMobile.onTxnInlineItemSearch(${idx}, this.value)" />
+              <div id="mTxnItemDrop_${idx}" class="m-txn-inline-drop hidden"></div>
+            </div>
             ${txnFormState.rows.length > 1 ? `<button type="button" class="m-web-row-del" onclick="UbitMobile.removeTxnRow(${idx})" title="Remove Row">✕</button>` : ''}
           </div>
           <div class="m-web-grid-3" style="margin-bottom:8px;">
@@ -2340,11 +2347,24 @@
     const sgst = valid.reduce((s, r) => s + toNum(r.sgst), 0);
     const igst = valid.reduce((s, r) => s + toNum(r.igst), 0);
     const disc = toNum(document.getElementById('mTxnBillDiscount')?.value ?? txnFormState.billDiscount);
-    const charges = toNum(document.getElementById('mTxnCharges')?.value ?? txnFormState.additionalCharges);
-    const chargeType = String(document.getElementById('mTxnChargeType')?.value ?? txnFormState.chargeType ?? '').trim();
+    const activeAddCharges = collectActiveAdditionalChargesFromForm();
+    let charges = 0;
+    let chargeSummaryRowsHtml = '';
+    if (activeAddCharges.hasConfigured) {
+      charges = activeAddCharges.total;
+      chargeSummaryRowsHtml = activeAddCharges.enteredRows.map(ch =>
+        `<div class="m-web-sum-row"><span>${esc(ch.title)}</span><span>+ ${fmtMoney(ch.amount)}</span></div>`
+      ).join('');
+    } else {
+      charges = toNum(document.getElementById('mTxnCharges')?.value ?? txnFormState.additionalCharges);
+      const chargeType = String(document.getElementById('mTxnChargeType')?.value ?? txnFormState.chargeType ?? '').trim();
+      txnFormState.chargeType = chargeType;
+      if (charges > 0) {
+        chargeSummaryRowsHtml = `<div class="m-web-sum-row"><span>${esc(chargeType || 'Add Charges')}</span><span>+ ${fmtMoney(charges)}</span></div>`;
+      }
+    }
     txnFormState.billDiscount = disc;
     txnFormState.additionalCharges = charges;
-    txnFormState.chargeType = chargeType;
     const rawTotal = Math.max(0, sub + cgst + sgst + igst + charges - disc);
     const grand = Math.round(rawTotal);
     const roundOff = Number((grand - rawTotal).toFixed(2));
@@ -2356,7 +2376,7 @@
         ${cgst > 0 ? `<div class="m-web-sum-row"><span>Central GST (CGST)</span><span>+ ${fmtMoney(cgst)}</span></div>` : ''}
         ${sgst > 0 ? `<div class="m-web-sum-row"><span>State GST (SGST)</span><span>+ ${fmtMoney(sgst)}</span></div>` : ''}
         ${igst > 0 ? `<div class="m-web-sum-row"><span>Integrated GST (IGST)</span><span>+ ${fmtMoney(igst)}</span></div>` : ''}
-        ${charges > 0 ? `<div class="m-web-sum-row"><span>${esc(chargeType || 'Add Charges')}</span><span>+ ${fmtMoney(charges)}</span></div>` : ''}
+        ${chargeSummaryRowsHtml}
         ${disc > 0 ? `<div class="m-web-sum-row"><span>Bill Discount</span><span>- ${fmtMoney(disc)}</span></div>` : ''}
         <div class="m-web-sum-row" style="color:#ffffff;"><span style="color:#ffffff;">Round Off</span><span style="color:#ffffff;">${roundOff >= 0 ? '+' : ''}${roundOff.toFixed(2)}</span></div>
         <div class="m-web-sum-row total"><span>Grand Total</span><span>${fmtMoney(grand)}</span></div>
@@ -2434,6 +2454,20 @@
     txnFormState.billDiscount = seed ? toNum(seed.discount || seed.billDiscount || 0) : 0;
     txnFormState.additionalCharges = seed ? toNum(seed.charges || seed.additionalCharges || 0) : 0;
     txnFormState.chargeType = seed ? (seed.chargeType || '') : '';
+    txnFormState.additionalChargeValues = {};
+    if (seed) {
+      const cfg = getAdditionalChargesConfig(c);
+      if (Array.isArray(seed.additionalChargesList) && seed.additionalChargesList.length) {
+        seed.additionalChargesList.forEach(item => {
+          if (!item || !toNum(item.amount)) return;
+          const match = cfg.rows.find(r => r.id === item.id || String(r.title || '').trim().toLowerCase() === String(item.title || '').trim().toLowerCase());
+          if (match) txnFormState.additionalChargeValues[match.id] = toNum(item.amount);
+        });
+      } else if (toNum(seed.charges || seed.additionalCharges || 0) > 0) {
+        const firstEnabled = cfg.rows.find(r => r.enabled) || cfg.rows[0];
+        if (firstEnabled) txnFormState.additionalChargeValues[firstEnabled.id] = toNum(seed.charges || seed.additionalCharges || 0);
+      }
+    }
     txnFormState.linkedMap = {};
     if (existing && Array.isArray(existing.linkedInvoices)) {
       existing.linkedInvoices.forEach(li => {
@@ -2658,21 +2692,44 @@
           </div>
 
           <div class="m-web-section-card">
-            <label class="m-web-label" style="margin-bottom:6px;display:block;">Add Charges</label>
-            <div class="m-web-grid-2" style="margin-bottom:8px;">
-              <div>
-                <input type="text" id="mTxnChargeType" list="mTxnChargeTypesList" class="m-web-input" value="${esc(txnFormState.chargeType || '')}" placeholder="" autocomplete="off" oninput="UbitMobile.updateTxnSummaryDom()" />
-                <datalist id="mTxnChargeTypesList">
-                  ${((state.company && state.company.meta && Array.isArray(state.company.meta.additionalChargeCategories) ? state.company.meta.additionalChargeCategories.map(x => x && x.name).filter(Boolean) : [])
-                    .concat(['Freight / Transport', 'Packing Charges', 'Loading & Unloading', 'Courier Charges', 'Delivery Charges', 'Handling Charges', 'Insurance']))
-                    .filter((v, i, arr) => arr.indexOf(v) === i)
-                    .map(n => `<option value="${esc(n)}"></option>`).join('')}
-                </datalist>
-              </div>
-              <div>
-                <input type="number" step="0.01" min="0" id="mTxnCharges" class="m-web-input" value="${txnFormState.additionalCharges || ''}" placeholder="" oninput="UbitMobile.updateTxnSummaryDom()" />
-              </div>
-            </div>
+            ${(() => {
+              const cfg = getAdditionalChargesConfig(state.company || {});
+              const applies = doesAddChargeApplyToTxn(cfg, txnType);
+              const enabledRows = applies ? cfg.rows.filter(r => r.enabled && String(r.title || '').trim()) : [];
+              if (enabledRows.length > 0) {
+                return `
+                  <label class="m-web-label" style="margin-bottom:6px;display:block;">Additional Charges</label>
+                  <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:8px;" id="mTxnAddChargesList">
+                    ${enabledRows.map(r => {
+                      const val = txnFormState.additionalChargeValues && txnFormState.additionalChargeValues[r.id] ? txnFormState.additionalChargeValues[r.id] : '';
+                      return `
+                        <div style="display:grid;grid-template-columns:1fr 120px;gap:8px;align-items:center;">
+                          <label style="font-size:12px;font-weight:600;color:#334155;">${esc(r.title)}</label>
+                          <input type="number" step="0.01" min="0" data-add-chg-id="${esc(r.id)}" data-add-chg-title="${esc(r.title)}" class="m-web-input m-txn-add-chg-input" value="${val}" placeholder="" oninput="UbitMobile.updateTxnSummaryDom()" />
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                `;
+              }
+              return `
+                <label class="m-web-label" style="margin-bottom:6px;display:block;">Add Charges</label>
+                <div class="m-web-grid-2" style="margin-bottom:8px;">
+                  <div>
+                    <input type="text" id="mTxnChargeType" list="mTxnChargeTypesList" class="m-web-input" value="${esc(txnFormState.chargeType || '')}" placeholder="" autocomplete="off" oninput="UbitMobile.updateTxnSummaryDom()" />
+                    <datalist id="mTxnChargeTypesList">
+                      ${((state.company && state.company.meta && Array.isArray(state.company.meta.additionalChargeCategories) ? state.company.meta.additionalChargeCategories.map(x => x && x.name).filter(Boolean) : [])
+                        .concat(['Freight / Transport', 'Packing Charges', 'Loading & Unloading', 'Courier Charges', 'Delivery Charges', 'Handling Charges', 'Insurance']))
+                        .filter((v, i, arr) => arr.indexOf(v) === i)
+                        .map(n => `<option value="${esc(n)}"></option>`).join('')}
+                    </datalist>
+                  </div>
+                  <div>
+                    <input type="number" step="0.01" min="0" id="mTxnCharges" class="m-web-input" value="${txnFormState.additionalCharges || ''}" placeholder="" oninput="UbitMobile.updateTxnSummaryDom()" />
+                  </div>
+                </div>
+              `;
+            })()}
             <div>
               <label class="m-web-label">Bill Discount (₹)</label>
               <input type="number" step="0.01" min="0" id="mTxnBillDiscount" class="m-web-input" value="${txnFormState.billDiscount || ''}" placeholder="" oninput="UbitMobile.updateTxnSummaryDom()" />
@@ -2943,12 +3000,50 @@
     `);
   }
 
+  function onTxnInlineItemSearch(rowIdx, val) {
+    const drop = document.getElementById('mTxnItemDrop_' + rowIdx);
+    if (!drop) return;
+    const lq = String(val || '').trim().toLowerCase();
+    if (!lq) {
+      drop.innerHTML = '';
+      drop.classList.add('hidden');
+      return;
+    }
+    const c = state.company || {};
+    const items = (c.items || []).filter(i => i && !i.isDeleted && i.status !== 'inactive' && i.isActive !== false && (
+      String(i.name || '').toLowerCase().includes(lq)
+      || String(i.code || i.itemCode || '').toLowerCase().includes(lq)
+      || String(i.hsn || i.hsnCode || '').toLowerCase().includes(lq)
+    )).slice(0, 20);
+    const isPurchaseLike = txnFormState.txnType === 'Purchase' || txnFormState.txnType === 'Purchase Order' || txnFormState.txnType === 'Debit Note' || txnFormState.txnType === 'Purchase Return';
+    if (!items.length) {
+      drop.innerHTML = `<div style="padding:10px;text-align:center;font-size:11px;color:#64748b;">No matching items found. <button type="button" style="border:none;background:none;color:#0f172a;font-weight:700;text-decoration:underline;cursor:pointer;" onclick="UbitMobile.openItemForm()">+ New Item</button></div>`;
+      drop.classList.remove('hidden');
+      return;
+    }
+    drop.innerHTML = items.map(it => {
+      const ic = it.code || it.itemCode || '';
+      const stk = toNum(it.stock ?? it.stockQty ?? 0);
+      const pr = isPurchaseLike ? toNum(it.purchasePrice || it.salePrice || 0) : toNum(it.salePrice || it.mrp || 0);
+      return `
+        <button type="button" class="m-txn-inline-opt" onmousedown="event.preventDefault()" onclick="UbitMobile.onTxnRowItemPick(${rowIdx}, '${esc(it.id)}')">
+          <div style="min-width:0;">
+            <div style="font-size:12px;font-weight:700;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ic ? `[${esc(ic)}] ` : ''}${esc(it.name)}</div>
+            <div style="font-size:10px;color:#64748b;">HSN: ${esc(it.hsn || it.hsnCode || '-')} • GST: ${toNum(it.gstRate ?? it.taxRate ?? 5)}% • Stk: ${stk} ${esc(it.unit || 'PCS')}</div>
+          </div>
+          <span style="font-weight:800;font-size:12px;color:#0f172a;white-space:nowrap;">${fmtMoney(pr)}</span>
+        </button>
+      `;
+    }).join('');
+    drop.classList.remove('hidden');
+  }
+
   function renderItemPickerOptionsHtml(q) {
     const c = state.company || {};
     const items = (c.items || []).filter(i => i && !i.isDeleted && i.status !== 'inactive' && i.isActive !== false);
     const lq = String(q || '').trim().toLowerCase();
+    if (!lq) return `<div style="padding:14px;text-align:center;font-size:12px;color:#64748b;">Type item name, code, or HSN to search.</div>`;
     const filtered = items.filter(it => {
-      if (!lq) return true;
       return String(it.name || '').toLowerCase().includes(lq)
         || String(it.code || it.itemCode || '').toLowerCase().includes(lq)
         || String(it.hsn || it.hsnCode || '').toLowerCase().includes(lq);
@@ -3410,7 +3505,8 @@
       const cgst = Number(validRows.reduce((s, r) => s + toNum(r.cgst), 0).toFixed(2));
       const sgst = Number(validRows.reduce((s, r) => s + toNum(r.sgst), 0).toFixed(2));
       const igst = Number(validRows.reduce((s, r) => s + toNum(r.igst), 0).toFixed(2));
-      const charges = toNum(document.getElementById('mTxnCharges')?.value || 0);
+      const activeAddCharges = collectActiveAdditionalChargesFromForm();
+      const charges = activeAddCharges.hasConfigured ? activeAddCharges.total : toNum(document.getElementById('mTxnCharges')?.value || 0);
       const disc = toNum(document.getElementById('mTxnBillDiscount')?.value || 0);
       const rawTotal = Math.max(0, sub + cgst + sgst + igst + charges - disc);
       const grand = Math.round(rawTotal);
@@ -3428,6 +3524,15 @@
       rec.igstTotal = igst;
       rec.taxAmount = Number((cgst + sgst + igst).toFixed(2));
       rec.charges = charges;
+      rec.additionalCharges = charges;
+      if (activeAddCharges.hasConfigured) {
+        rec.additionalChargesList = activeAddCharges.enteredRows;
+        rec.chargeType = activeAddCharges.enteredRows.map(x => x.title).join(', ');
+      } else {
+        const legacyType = String(document.getElementById('mTxnChargeType')?.value || '').trim();
+        rec.chargeType = charges > 0 ? legacyType : '';
+        rec.additionalChargesList = charges > 0 ? [{ title: legacyType || 'Additional Charges', amount: charges }] : [];
+      }
       rec.discount = disc;
       rec.roundOff = roundOff;
       rec.grandTotal = grand;
@@ -3866,8 +3971,11 @@
       pdf = buildTransactionPdf(t, renderType);
     }
 
-    // Native Android bridge file manager save (when running inside APK)
+    // Native Android bridge save & open default "Open file" popup (when running inside APK)
     if (window.AndroidBridge) {
+      if (typeof window.AndroidBridge.saveAndOpenPdf === 'function') {
+        try { window.AndroidBridge.saveAndOpenPdf(pdf.base64, pdf.filename, getDocTitleForType(renderType)); showToast(`Opening PDF: ${pdf.filename}`); return; } catch (e) {}
+      }
       if (typeof window.AndroidBridge.savePdf === 'function') {
         try { window.AndroidBridge.savePdf(pdf.base64, pdf.filename); showToast(`Saving PDF: ${pdf.filename}`); return; } catch (e) {}
       }
@@ -4230,8 +4338,39 @@
       || allTxns.find(x => x.id === id);
     if (!t) return;
     const renderType = overrideDocType || type;
+    const docNo = String(t.invoiceNo || t.billNo || t.orderNo || t.quotationNo || t.challanNo || t.receiptNo || t.voucherNo || t.noteNo || t.invoiceNumber || t.number || t.id || 'DOC');
+    const title = `${renderType} #${docNo}`;
+    const amt = fmtMoney(t.grandTotal ?? t.totalAmount ?? t.amount ?? 0);
+    const text = `${renderType} #${docNo} - ${t.partyName || ''} - ${amt}`;
 
-    // Always show the 3-option share sheet (WhatsApp, Share via Email, Download PDF)
+    // 1. Inside Android APK: open the default Android sharing screen directly with temp PDF
+    if (window.AndroidBridge && typeof window.AndroidBridge.sharePdf === 'function') {
+      showToast('Preparing PDF to share...');
+      const built = await buildTxnPdfPayload(id, type, overrideDocType);
+      if (built && built.pdf && built.pdf.base64) {
+        try {
+          window.AndroidBridge.sharePdf(built.pdf.base64, built.pdf.filename, title, text);
+          return;
+        } catch (e) {
+          console.error('[UBIT Mobile] Android sharePdf failed:', e);
+        }
+      }
+    }
+
+    // 2. Mobile browser supporting Web Share API with files: open OS default share screen directly
+    if (typeof navigator !== 'undefined' && navigator.share && typeof File === 'function') {
+      const built = await buildTxnPdfPayload(id, type, overrideDocType);
+      if (built && built.pdf && built.pdf.file && (!navigator.canShare || navigator.canShare({ files: [built.pdf.file] }))) {
+        try {
+          await navigator.share({ files: [built.pdf.file], title, text });
+          return;
+        } catch (e) {
+          if (e && e.name === 'AbortError') return;
+        }
+      }
+    }
+
+    // 3. Desktop browser fallback share sheet (WhatsApp, Email, Download PDF)
     const partyMatch = ((state.company && state.company.parties) || []).find(p => p && !p.isDeleted && ((t.partyId && p.id === t.partyId) || (t.partyName && String(p.name || '').trim().toLowerCase() === String(t.partyName || '').trim().toLowerCase())));
     const waPhone = formatWhatsAppPhone(t.partyPhone || (partyMatch && partyMatch.phone) || '');
     const waLabel = waPhone ? 'WhatsApp (' + esc(waPhone) + ')' : 'WhatsApp';
@@ -6628,6 +6767,153 @@
     closeFullModal();
   }
 
+  const DEFAULT_ADD_CHARGE_ROWS = [
+    { id: 'chg_1', enabled: true, title: 'Freight / Transport' },
+    { id: 'chg_2', enabled: true, title: 'Packing Charges' },
+    { id: 'chg_3', enabled: false, title: 'Loading & Unloading' },
+    { id: 'chg_4', enabled: false, title: 'Delivery Charges' },
+    { id: 'chg_5', enabled: false, title: 'Handling Charges' }
+  ];
+
+  function getAdditionalChargesConfig(c) {
+    const saved = c && c.meta && c.meta.additionalChargesConfig;
+    const applies = (saved && saved.appliesTo) || {};
+    const savedRows = (saved && Array.isArray(saved.rows)) ? saved.rows : [];
+    const rows = DEFAULT_ADD_CHARGE_ROWS.map((def, i) => {
+      const sr = savedRows[i] || savedRows.find(x => x && x.id === def.id) || {};
+      return {
+        id: sr.id || def.id,
+        enabled: sr.enabled !== undefined ? Boolean(sr.enabled) : def.enabled,
+        title: sr.title !== undefined ? String(sr.title) : def.title
+      };
+    });
+    return {
+      enabled: saved && saved.enabled !== undefined ? Boolean(saved.enabled) : true,
+      appliesTo: {
+        sale: applies.sale !== undefined ? Boolean(applies.sale) : true,
+        saleOrder: applies.saleOrder !== undefined ? Boolean(applies.saleOrder) : true,
+        creditNote: applies.creditNote !== undefined ? Boolean(applies.creditNote) : true,
+        deliveryChallan: applies.deliveryChallan !== undefined ? Boolean(applies.deliveryChallan) : true
+      },
+      rows
+    };
+  }
+
+  function doesAddChargeApplyToTxn(cfg, txnType) {
+    if (!cfg || !cfg.enabled) return false;
+    const t = String(txnType || '').toLowerCase();
+    if (t === 'sale' || t === 'sale invoice' || t === 'mobile pos') return !!cfg.appliesTo.sale;
+    if (t === 'sale order') return !!cfg.appliesTo.saleOrder;
+    if (t === 'credit note' || t === 'sale return') return !!cfg.appliesTo.creditNote;
+    if (t === 'delivery challan') return !!cfg.appliesTo.deliveryChallan;
+    return false;
+  }
+
+  function collectActiveAdditionalChargesFromForm() {
+    const inputs = document.querySelectorAll('.m-txn-add-chg-input');
+    if (!inputs || !inputs.length) {
+      return { hasConfigured: false, enteredRows: [], total: 0 };
+    }
+    const enteredRows = [];
+    let total = 0;
+    txnFormState.additionalChargeValues = {};
+    inputs.forEach(inp => {
+      const id = inp.getAttribute('data-add-chg-id') || '';
+      const title = String(inp.getAttribute('data-add-chg-title') || '').trim();
+      const val = toNum(inp.value);
+      if (id) txnFormState.additionalChargeValues[id] = val > 0 ? val : '';
+      if (title && val > 0) {
+        enteredRows.push({ id, title, amount: Number(val.toFixed(2)) });
+        total += val;
+      }
+    });
+    return { hasConfigured: true, enteredRows, total: Number(total.toFixed(2)) };
+  }
+
+  let _addChargesDraft = null;
+
+  function openAdditionalChargesSettings() {
+    _addChargesDraft = getAdditionalChargesConfig(state.company || {});
+    renderAdditionalChargesModal();
+  }
+
+  function setAddChargeMasterEnabled(checked) {
+    if (!_addChargesDraft) return;
+    _addChargesDraft.enabled = Boolean(checked);
+  }
+
+  function setAddChargeAppliesTo(docKey, checked) {
+    if (!_addChargesDraft) return;
+    _addChargesDraft.appliesTo[docKey] = Boolean(checked);
+  }
+
+  function setAddChargeRowField(idx, field, value) {
+    if (!_addChargesDraft || !_addChargesDraft.rows[idx]) return;
+    _addChargesDraft.rows[idx][field] = field === 'enabled' ? Boolean(value) : String(value);
+    if (field === 'enabled') {
+      const el = document.getElementById('mAddChgTitle_' + idx);
+      if (el) el.disabled = !value;
+    }
+  }
+
+  function renderAdditionalChargesModal() {
+    const d = _addChargesDraft || getAdditionalChargesConfig(state.company || {});
+    const rowsHtml = d.rows.map((r, i) => `
+      <div class="m-card" style="margin-bottom:8px;padding:10px;">
+        <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:#0f172a;margin-bottom:6px;">
+          <input type="checkbox" ${r.enabled ? 'checked' : ''} onchange="UbitMobile.setAddChargeRowField(${i},'enabled',this.checked)" />
+          <span>Additional Charge #${i + 1}</span>
+        </label>
+        <input type="text" id="mAddChgTitle_${i}" class="m-input" value="${esc(r.title)}" ${r.enabled ? '' : 'disabled'} placeholder="Enter charge title" oninput="UbitMobile.setAddChargeRowField(${i},'title',this.value)" />
+      </div>
+    `).join('');
+    const saveBtn = `<button type="button" class="m-web-btn-save" style="padding:5px 12px;font-size:12px;" onclick="UbitMobile.saveAdditionalChargesSettings()">Save</button>`;
+    openFullModal('Additional Charges', `
+      <div style="padding-bottom:16px;">
+        <div class="m-card" style="margin-bottom:8px;">
+          <label style="display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:700;color:#0f172a;">
+            <span>Enable Additional Charges</span>
+            <input type="checkbox" ${d.enabled ? 'checked' : ''} onchange="UbitMobile.setAddChargeMasterEnabled(this.checked)" />
+          </label>
+        </div>
+        <div class="m-card" style="margin-bottom:8px;">
+          <div style="font-size:12px;font-weight:800;color:#0f172a;margin-bottom:6px;">Default For Documents</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#334155;"><input type="checkbox" ${d.appliesTo.sale ? 'checked' : ''} onchange="UbitMobile.setAddChargeAppliesTo('sale',this.checked)" /><span>Sales</span></label>
+            <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#334155;"><input type="checkbox" ${d.appliesTo.saleOrder ? 'checked' : ''} onchange="UbitMobile.setAddChargeAppliesTo('saleOrder',this.checked)" /><span>Sale Order</span></label>
+            <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#334155;"><input type="checkbox" ${d.appliesTo.creditNote ? 'checked' : ''} onchange="UbitMobile.setAddChargeAppliesTo('creditNote',this.checked)" /><span>Credit Note</span></label>
+            <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#334155;"><input type="checkbox" ${d.appliesTo.deliveryChallan ? 'checked' : ''} onchange="UbitMobile.setAddChargeAppliesTo('deliveryChallan',this.checked)" /><span>Delivery Challan</span></label>
+          </div>
+        </div>
+        <div style="font-size:11px;font-weight:700;color:#475569;margin:8px 2px;">Configure up to 5 default rows. Charges appear on transactions only when a value is entered.</div>
+        ${rowsHtml}
+        <button type="button" class="btn-primary-pill" style="width:100%;margin-top:6px;" onclick="UbitMobile.saveAdditionalChargesSettings()">Save Additional Charges</button>
+      </div>
+    `, saveBtn, { key: 'additional_charges_settings' });
+  }
+
+  async function saveAdditionalChargesSettings() {
+    if (!_addChargesDraft || !state.company) return;
+    const c = state.company;
+    if (!c.meta || typeof c.meta !== 'object') c.meta = {};
+    const clean = {
+      enabled: Boolean(_addChargesDraft.enabled),
+      appliesTo: Object.assign({}, _addChargesDraft.appliesTo),
+      rows: _addChargesDraft.rows.slice(0, 5).map((r, i) => ({
+        id: r.id || ('chg_' + (i + 1)),
+        enabled: Boolean(r.enabled),
+        title: String(r.title || '').trim()
+      }))
+    };
+    c.meta.additionalChargesConfig = clean;
+    c.meta.additionalChargeCategories = clean.rows
+      .filter(r => r.enabled && r.title)
+      .map(r => ({ name: r.title, withTax: false, taxRate: 0 }));
+    await saveCompanyToCloud('Updated Additional Charges settings');
+    showToast('Additional Charges settings saved!');
+    closeFullModal();
+  }
+
   function generateRandomAdminPwd() {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789@#';
     let pwd = '';
@@ -7266,6 +7552,12 @@
     setPrefixSuffixField,
     pickPrefixSuffixPreset,
     savePrefixSuffixSettings,
+    openAdditionalChargesSettings,
+    setAddChargeMasterEnabled,
+    setAddChargeAppliesTo,
+    setAddChargeRowField,
+    saveAdditionalChargesSettings,
+    onTxnInlineItemSearch,
     setInvoicePreviewZoom,
     stepInvoicePreviewZoom,
     toastLockedAmount,

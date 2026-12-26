@@ -2116,3 +2116,44 @@ body.ubit-solo-printing > :not(#ubitSoloPrintHost) {
   font-weight: 700;
   cursor: pointer;
 }
+
+.m-txn-inline-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.m-txn-inline-drop {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  max-height: 220px;
+  overflow-y: auto;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14);
+  z-index: 60;
+}
+.m-txn-inline-drop.hidden {
+  display: none !important;
+}
+.m-txn-inline-opt {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: none;
+  border-bottom: 1px solid #f1f5f9;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+.m-txn-inline-opt:last-child {
+  border-bottom: none;
+}
+.m-txn-inline-opt:active {
+  background: #f1f5f9;
+}

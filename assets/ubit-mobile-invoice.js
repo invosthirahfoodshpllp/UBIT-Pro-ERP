@@ -490,6 +490,17 @@
     );
 
     let html = vnodeToHtml(vnode, false);
+    const _chgList = Array.isArray(txn && txn.additionalChargesList)
+      ? txn.additionalChargesList.filter(x => x && String(x.title || "").trim() && Number(x.amount || 0) > 0)
+      : [];
+    if (_chgList.length > 0) {
+      const _chgRows = _chgList.map(x => `<div style="display:flex;justify-content:space-between;gap:12px;font-size:11px;color:#0f172a;padding:2px 0;"><span>${escHtml(x.title)}</span><strong style="font-variant-numeric:tabular-nums;">₹ ${Number(x.amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></div>`).join("");
+      html += `<div style="margin-top:6px;padding:6px 10px;border:1px solid #cbd5e1;border-radius:4px;background:#f8fafc;">${_chgRows}</div>`;
+    } else if (Number((txn && (txn.charges ?? txn.additionalCharges)) || 0) > 0 && !_tl.includes("expense")) {
+      const _cTitle = String((txn && txn.chargeType) || "Additional Charges").trim();
+      const _cAmt = Number((txn && (txn.charges ?? txn.additionalCharges)) || 0);
+      html += `<div style="margin-top:6px;padding:6px 10px;border:1px solid #cbd5e1;border-radius:4px;background:#f8fafc;display:flex;justify-content:space-between;font-size:11px;color:#0f172a;"><span>${escHtml(_cTitle)}</span><strong style="font-variant-numeric:tabular-nums;">₹ ${_cAmt.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></div>`;
+    }
     if (_tl.includes("expense")) {
       const _expDesc = String((txn && (txn.description || txn.notes || txn.reason)) || "").trim();
       if (_expDesc) {
@@ -547,10 +558,13 @@
   }
 
   function printInvoiceHtml(invoiceHtml, docTitle, paperSize, orientation, paperWidthPx) {
-    const printCss = getSharedInvoicePrintCss(paperSize, orientation, paperWidthPx);
+    try { if (document.activeElement && typeof document.activeElement.blur === "function") document.activeElement.blur(); } catch (e) {}
+    try { window.scrollTo(0, 0); } catch (e) {}
+    const wPx = Math.max(240, Number(paperWidthPx || 760));
+    const printCss = getSharedInvoicePrintCss(paperSize, orientation, wPx);
     const fullDoc = `<!doctype html><html><head><meta charset="utf-8"><title>${escHtml(docTitle || "Invoice")}</title><style>${printCss}</style></head><body><div class="print-root"><div class="print-sheet">${invoiceHtml}</div></div></body></html>`;
 
-    // 1. Dedicated offscreen WebView print (updated Android APK)
+    // 1. Dedicated offscreen WebView print (updated Android APK) — never touches or zooms the visible screen
     if (window.AndroidBridge && typeof window.AndroidBridge.printHtml === "function") {
       try {
         window.AndroidBridge.printHtml(fullDoc, docTitle || "UBIT_Document");
@@ -558,12 +572,26 @@
       } catch (e) {}
     }
 
-    // 2. Existing Android APK fallback: isolate ONLY this transaction inside the WebView
+    // 2. Existing Android APK fallback: isolate ONLY this transaction scaled cleanly to viewport (no pre-print zoom jump)
     if (window.AndroidBridge && typeof window.AndroidBridge.printPage === "function") {
       cleanupSoloPrintHost();
+      const vw = Math.max(300, window.innerWidth || document.documentElement.clientWidth || 390);
+      const fitScale = Math.min(1, (vw - 12) / wPx);
+      const screenScaleCss = `
+        @media screen {
+          #ubitSoloPrintHost { position: fixed; inset: 0; overflow: hidden; background: #f8fafc; z-index: 9999; }
+          #ubitSoloPrintHost .print-root { display: flex; justify-content: center; align-items: flex-start; padding: 6px; width: 100%; box-sizing: border-box; overflow: hidden; }
+          #ubitSoloPrintHost .print-sheet { width: ${wPx}px !important; max-width: none !important; transform: scale(${fitScale.toFixed(4)}); transform-origin: top center; }
+        }
+        @media print {
+          #ubitSoloPrintHost { position: static !important; overflow: visible !important; background: #fff !important; }
+          #ubitSoloPrintHost .print-root { padding: 0 !important; display: flex !important; justify-content: center !important; }
+          #ubitSoloPrintHost .print-sheet { transform: none !important; width: ${wPx}px !important; max-width: 100% !important; }
+        }
+      `;
       const styleEl = document.createElement("style");
       styleEl.id = "ubitSoloPrintStyle";
-      styleEl.textContent = printCss;
+      styleEl.textContent = printCss + screenScaleCss;
       document.head.appendChild(styleEl);
 
       const host = document.createElement("div");
