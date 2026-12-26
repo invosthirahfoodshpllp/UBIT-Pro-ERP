@@ -4153,36 +4153,63 @@
 
     const hasSharePdfToApp = !!(window.AndroidBridge && typeof window.AndroidBridge.sharePdfToApp === 'function');
     const hasSharePdf = !!(window.AndroidBridge && typeof window.AndroidBridge.sharePdf === 'function');
+    const hasOpenWhatsApp = !!(window.AndroidBridge && typeof window.AndroidBridge.openWhatsApp === 'function');
+    const hasShareEmail = !!(window.AndroidBridge && typeof window.AndroidBridge.shareEmail === 'function');
 
-    // Generate temp PDF and open native Android app/chooser (fixes ERR_UNKNOWN_URL_SCHEME & offline error)
-    if (hasSharePdfToApp || hasSharePdf) {
+    // Generate temp PDF and open native Android app directly (fixes ERR_UNKNOWN_URL_SCHEME & offline error)
+    if (hasSharePdfToApp) {
       showToast('Preparing PDF to share...');
       const built = await buildTxnPdfPayload(id, type, overrideDocType);
       if (built && built.pdf && built.pdf.base64) {
         try {
-          if (hasSharePdfToApp) {
-            const appArg = mode === 'email' ? `email:${partyEmail}` : mode;
-            window.AndroidBridge.sharePdfToApp(built.pdf.base64, built.pdf.filename, title, text, appArg);
-            return;
-          }
-          // Existing installed APK: uses FileProvider + cacheDir/shared_pdfs + ACTION_SEND chooser
-          window.AndroidBridge.sharePdf(built.pdf.base64, built.pdf.filename, title, text);
+          const appArg = mode === 'email' ? `email:${partyEmail}` : mode;
+          window.AndroidBridge.sharePdfToApp(built.pdf.base64, built.pdf.filename, title, text, appArg);
           return;
         } catch (e) {
           console.error('[UBIT Mobile] Native temp PDF share failed:', e);
         }
       }
-      if (mode === 'whatsapp' && window.AndroidBridge && typeof window.AndroidBridge.openWhatsApp === 'function') {
+      if (mode === 'whatsapp' && hasOpenWhatsApp) {
         try { window.AndroidBridge.openWhatsApp(waPhone, text); return; } catch (e) {}
       }
-      if (mode === 'email' && window.AndroidBridge && typeof window.AndroidBridge.shareEmail === 'function') {
+      if (mode === 'email' && hasShareEmail) {
         try { window.AndroidBridge.shareEmail(partyEmail, title, text); return; } catch (e) {}
       }
       showToast('Unable to open share app on this device');
       return;
     }
 
-    // Mobile/Web browser: prefer native Web Share API with generated temp PDF file
+    // Older installed APK without sharePdfToApp: auto-open WhatsApp / Email directly when requested
+    if (mode === 'whatsapp' && hasOpenWhatsApp) {
+      try { window.AndroidBridge.openWhatsApp(waPhone, text); return; } catch (e) {}
+    }
+    if (mode === 'email' && hasShareEmail) {
+      try { window.AndroidBridge.shareEmail(partyEmail, title, text); return; } catch (e) {}
+    }
+    if (hasSharePdf) {
+      showToast('Preparing PDF to share...');
+      const built = await buildTxnPdfPayload(id, type, overrideDocType);
+      if (built && built.pdf && built.pdf.base64) {
+        try {
+          window.AndroidBridge.sharePdf(built.pdf.base64, built.pdf.filename, title, text);
+          return;
+        } catch (e) {
+          console.error('[UBIT Mobile] Native sharePdf fallback failed:', e);
+        }
+      }
+    }
+
+    // Mobile/Web browser: auto-open WhatsApp or Email directly when the user selects that specific option
+    if (mode === 'email') {
+      openGmailShare(title, text, partyEmail);
+      return;
+    }
+    if (mode === 'whatsapp') {
+      openWhatsAppShare(waPhone, text);
+      return;
+    }
+
+    // Generic share: prefer native Web Share API with generated temp PDF file
     showToast('Preparing PDF to share...');
     const built = await buildTxnPdfPayload(id, type, overrideDocType);
     if (built && built.pdf && built.pdf.file && navigator.share && (!navigator.canShare || navigator.canShare({ files: [built.pdf.file] }))) {
@@ -4193,19 +4220,7 @@
         if (e && e.name === 'AbortError') return;
       }
     }
-    if (mode === 'email') {
-      openGmailShare(title, text, partyEmail);
-      return;
-    }
-    if (mode === 'whatsapp') {
-      if (window.AndroidBridge && typeof window.AndroidBridge.openWhatsApp === 'function') {
-        try { window.AndroidBridge.openWhatsApp(waPhone, text); return; } catch (e) {}
-      }
-      if (built && built.pdf && built.pdf.blob) {
-        showToast('Share PDF ready — select WhatsApp from your device share menu');
-      }
-      openWhatsAppShare(waPhone, text);
-    }
+    openWhatsAppShare(waPhone, text);
   }
 
   async function shareTxn(id, type, overrideDocType) {
@@ -4422,7 +4437,7 @@
       rows = dayList.map(t => ({ Date: fmtDate(t.date), Type: t._type, Ref: t.invoiceNo || t.invoiceNumber || t.billNo || t.receiptNo || t.voucherNo || t.number || t.id || '-', Party: t.partyName || 'Walk-in', Amount: toNum(t.grandTotal ?? t.totalAmount ?? t.amount ?? 0), Extra: t.paymentMode || '' }));
       bodyHtml = `<div class="m-card" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><span>Entries: <b>${dayList.length}</b></span><span style="color:#039855;font-weight:700;">In: ${fmtMoney(dayIn)}</span><span style="color:#d92d20;font-weight:700;">Out: ${fmtMoney(dayOut)}</span></div>` + (dayList.map(t => `<div class="m-txn-card" style="cursor:pointer;" onclick="UbitMobile.editTxn('${esc(t.id)}','${esc(t._type)}')"><div class="m-txn-top"><b>${esc(t.partyName || 'Walk-in')}</b><b>${fmtMoney(t.grandTotal ?? t.totalAmount ?? t.amount ?? 0)}</b></div><div style="font-size:11px;color:#667085;"><span style="color:${getTxnTitleColor(t._type)};font-weight:700;">${esc(t._type.toUpperCase())}</span> • #${esc(t.invoiceNo || t.invoiceNumber || t.billNo || t.receiptNo || t.voucherNo || t.number || t.id)} • ${fmtDate(t.date)}</div></div>`).join('') || '<div class="m-card">No Day Book entries in this period.</div>');
     } else if (reportName === 'Balance Sheet') {
-      const cashBal = toNum(c.cashBalance ?? (c.meta && c.meta.cashInHand) ?? 0);
+      const cashBal = toNum((c.cashInHand && c.cashInHand.balance) ?? c.cashBalance ?? (c.meta && c.meta.cashInHand) ?? 0);
       const bankBal = (Array.isArray(c.bankAccounts) ? c.bankAccounts : []).filter(b => b && !b.isDeleted).reduce((s, b) => s + toNum(b.currentBalance ?? b.balance ?? b.openingBalance ?? 0), 0);
       const stockVal = (Array.isArray(c.items) ? c.items : []).filter(i => i && !i.isDeleted).reduce((s, i) => s + (Math.max(0, toNum(i.stock)) * toNum(i.purchasePrice || i.salePrice || 0)), 0);
       let receivables = 0, payables = 0;

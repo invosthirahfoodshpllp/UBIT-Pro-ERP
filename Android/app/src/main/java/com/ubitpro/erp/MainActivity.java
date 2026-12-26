@@ -85,33 +85,38 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public void openWhatsApp(String phone, String text) {
             runOnUiThread(() -> {
-                try {
-                    String cleanPhone = phone != null ? phone.replaceAll("[^0-9]", "") : "";
-                    String encText = Uri.encode(text != null ? text : "");
-                    if (!cleanPhone.isEmpty()) {
-                        Intent direct = new Intent(Intent.ACTION_VIEW, Uri.parse("whatsapp://send?phone=" + cleanPhone + "&text=" + encText));
-                        direct.setPackage("com.whatsapp");
-                        if (direct.resolveActivity(getPackageManager()) != null) {
+                String cleanPhone = phone != null ? phone.replaceAll("[^0-9]", "") : "";
+                String encText = Uri.encode(text != null ? text : "");
+                String[] pkgs = new String[]{"com.whatsapp", "com.whatsapp.w4b"};
+                if (!cleanPhone.isEmpty()) {
+                    for (String pkg : pkgs) {
+                        try {
+                            Intent direct = new Intent(Intent.ACTION_VIEW, Uri.parse("whatsapp://send?phone=" + cleanPhone + "&text=" + encText));
+                            direct.setPackage(pkg);
+                            direct.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                             startActivity(direct);
                             return;
-                        }
-                        Intent biz = new Intent(Intent.ACTION_VIEW, Uri.parse("whatsapp://send?phone=" + cleanPhone + "&text=" + encText));
-                        biz.setPackage("com.whatsapp.w4b");
-                        if (biz.resolveActivity(getPackageManager()) != null) {
-                            startActivity(biz);
-                            return;
+                        } catch (Exception ignored) {
                         }
                     }
-                    Intent picker = new Intent(Intent.ACTION_VIEW, Uri.parse("whatsapp://send?text=" + encText));
-                    picker.setPackage("com.whatsapp");
-                    if (picker.resolveActivity(getPackageManager()) != null) {
+                }
+                for (String pkg : pkgs) {
+                    try {
+                        Intent picker = new Intent(Intent.ACTION_VIEW, Uri.parse("whatsapp://send?text=" + encText));
+                        picker.setPackage(pkg);
+                        picker.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                         startActivity(picker);
                         return;
+                    } catch (Exception ignored) {
                     }
+                }
+                try {
                     String fallbackUrl = !cleanPhone.isEmpty()
                             ? "https://api.whatsapp.com/send?phone=" + cleanPhone + "&text=" + encText
                             : "https://api.whatsapp.com/send?text=" + encText;
-                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(fallbackUrl)));
+                    Intent webWa = new Intent(Intent.ACTION_VIEW, Uri.parse(fallbackUrl));
+                    webWa.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(webWa);
                 } catch (Exception ignored) {
                 }
             });
@@ -170,15 +175,19 @@ public class MainActivity extends AppCompatActivity {
                     if ("whatsapp".equals(targetLower)) {
                         String[] waPkgs = new String[]{"com.whatsapp", "com.whatsapp.w4b"};
                         for (String pkg : waPkgs) {
-                            Intent waIntent = new Intent(baseIntent);
-                            waIntent.setPackage(pkg);
-                            if (waIntent.resolveActivity(getPackageManager()) != null) {
+                            try {
+                                Intent waIntent = new Intent(baseIntent);
+                                waIntent.setPackage(pkg);
+                                waIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                                 startActivity(waIntent);
                                 return;
+                            } catch (Exception ignored) {
                             }
                         }
                         // Fallback to Android share chooser (never opens WhatsApp website)
-                        startActivity(Intent.createChooser(baseIntent, title != null ? title : "Share PDF via WhatsApp"));
+                        Intent chooser = Intent.createChooser(baseIntent, title != null ? title : "Share PDF via WhatsApp");
+                        chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(chooser);
                         return;
                     }
 
@@ -187,17 +196,23 @@ public class MainActivity extends AppCompatActivity {
                         if (!toEmail.isEmpty()) {
                             baseIntent.putExtra(Intent.EXTRA_EMAIL, new String[]{toEmail});
                         }
-                        Intent gmailIntent = new Intent(baseIntent);
-                        gmailIntent.setPackage("com.google.android.gm");
-                        if (gmailIntent.resolveActivity(getPackageManager()) != null) {
+                        try {
+                            Intent gmailIntent = new Intent(baseIntent);
+                            gmailIntent.setPackage("com.google.android.gm");
+                            gmailIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                             startActivity(gmailIntent);
                             return;
+                        } catch (Exception ignored) {
                         }
-                        startActivity(Intent.createChooser(baseIntent, title != null ? title : "Share PDF via Email"));
+                        Intent chooser = Intent.createChooser(baseIntent, title != null ? title : "Share PDF via Email");
+                        chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(chooser);
                         return;
                     }
 
-                    startActivity(Intent.createChooser(baseIntent, title != null ? title : "Share PDF"));
+                    Intent chooser = Intent.createChooser(baseIntent, title != null ? title : "Share PDF");
+                    chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(chooser);
                 } catch (Exception ignored) {
                 }
             });
@@ -206,16 +221,30 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public void shareEmail(String toEmail, String subject, String body) {
             runOnUiThread(() -> {
+                String to = toEmail != null ? toEmail.trim() : "";
+                String subj = subject != null ? subject : "";
+                String msg = body != null ? body : "";
                 try {
-                    String to = toEmail != null ? toEmail.trim() : "";
-                    String subj = subject != null ? subject : "";
-                    String msg = body != null ? body : "";
+                    Intent gmail = new Intent(Intent.ACTION_SENDTO);
+                    gmail.setData(Uri.parse("mailto:" + Uri.encode(to)));
+                    gmail.setPackage("com.google.android.gm");
+                    if (!to.isEmpty()) gmail.putExtra(Intent.EXTRA_EMAIL, new String[]{to});
+                    if (!subj.isEmpty()) gmail.putExtra(Intent.EXTRA_SUBJECT, subj);
+                    if (!msg.isEmpty()) gmail.putExtra(Intent.EXTRA_TEXT, msg);
+                    gmail.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(gmail);
+                    return;
+                } catch (Exception ignored) {
+                }
+                try {
                     Intent intent = new Intent(Intent.ACTION_SENDTO);
                     intent.setData(Uri.parse("mailto:" + Uri.encode(to)));
                     if (!to.isEmpty()) intent.putExtra(Intent.EXTRA_EMAIL, new String[]{to});
                     if (!subj.isEmpty()) intent.putExtra(Intent.EXTRA_SUBJECT, subj);
                     if (!msg.isEmpty()) intent.putExtra(Intent.EXTRA_TEXT, msg);
-                    startActivity(Intent.createChooser(intent, "Share via Email"));
+                    Intent chooser = Intent.createChooser(intent, "Share via Email");
+                    chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(chooser);
                 } catch (Exception ignored) {
                 }
             });

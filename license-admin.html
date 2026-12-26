@@ -1358,9 +1358,12 @@
     }
 
     async function handleAdminLogout() {
-      try {
-        await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
-      } catch (e) {}
+      const isStaticHost = /github\.io$/i.test(window.location.hostname || '');
+      if (!isStaticHost) {
+        try {
+          await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+        } catch (e) {}
+      }
       sessionStorage.removeItem(GITHUB_TOKEN_SESSION_KEY);
       sessionStorage.removeItem('ubit_github_token_session');
       sessionStorage.removeItem('ubit_session_token');
@@ -1879,16 +1882,17 @@
         }
         return false;
       }
-      if (typeof onSuccess === 'function') await onSuccess();
-      return true;
+      if (typeof onSuccess === 'function') await onSuccess(saveRes);
+      return saveRes;
     }
 
     async function toggleUserRestriction(userId, restrict) {
       const u = allUsers.find(x => x.id === userId);
       if (!u) return;
       u.isRestricted = !!restrict;
-      await persistUsersOrRevert(() => {
-        showToast(restrict ? `Software usage restricted for ${u.username}.` : `Software access restored for ${u.username}.`);
+      await persistUsersOrRevert((saveRes) => {
+        const suffix = (saveRes && saveRes.localOnly) ? ' (Saved locally only — configure GitHub Sync token to persist across reloads.)' : '';
+        showToast((restrict ? `Software usage restricted for ${u.username}.` : `Software access restored for ${u.username}.`) + suffix);
         renderUsersTable(allUsers);
       });
     }
@@ -1968,17 +1972,24 @@
       unmarkUsernameDeleted(username);
       allUsers.push(newUser);
       renderUsersTable(allUsers);
-      const saved = await persistUsersOrRevert(async () => {
+      const saved = await persistUsersOrRevert(async (saveRes) => {
         renderUsersTable(allUsers);
-        showToast(`User "${username}" created & saved successfully!`);
+        const isLocalOnly = !!(saveRes && saveRes.localOnly);
+        if (isLocalOnly) {
+          showToast(`User "${username}" saved locally only — add a GitHub Sync token to sync across reloads & devices.`);
+        } else {
+          showToast(`User "${username}" created & saved successfully!`);
+        }
 
         document.getElementById('formName').value = '';
         document.getElementById('formUsername').value = '';
         document.getElementById('formPassword').value = '';
 
         await showCenteredConfirm({
-          title: 'User Added',
-          message: `User "${username}" has been added (Desktop: ${desktopLicenseCount}, Mobile: ${mobileLicenseCount}).`,
+          title: isLocalOnly ? 'Saved Locally Only (Token Needed)' : 'User Added',
+          message: isLocalOnly
+            ? `User "${username}" has been saved in this browser only.\n\nNo GitHub Sync token is configured, so hard reloading will re-fetch the server list and will NOT persist this user across devices until you add a GitHub PAT under "GitHub Sync".`
+            : `User "${username}" has been added (Desktop: ${desktopLicenseCount}, Mobile: ${mobileLicenseCount}).`,
           confirmText: 'OK',
           infoOnly: true
         });

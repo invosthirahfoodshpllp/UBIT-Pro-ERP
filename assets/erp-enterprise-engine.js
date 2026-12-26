@@ -9398,6 +9398,8 @@ window.__erpBatchExport = async function(type, title, items, company) {
     const initDup = meta.copyDuplicate !== false;
     const initTrip = !!meta.copyTriplicate;
 
+    const isSavePdfModal = /save\s*pdf/i.test(String(docTitle || ''));
+    const confirmLabel = isSavePdfModal ? 'Save PDF' : 'Print';
     const modal = document.createElement('div');
     modal.id = 'ubit-print-copies-modal';
     modal.className = 'ubit-popup-overlay';
@@ -9438,7 +9440,7 @@ window.__erpBatchExport = async function(type, title, items, company) {
 
         <div class="ubit-popup-footer" style="background: #10263c !important; padding: 12px 20px !important; display: flex !important; align-items: center !important; justify-content: flex-end !important; gap: 10px !important; border-top: 1px solid #10263c !important; flex-shrink: 0 !important;">
           <button type="button" id="ubit-cancel-copies-btn" style="padding: 7px 16px !important; font-size: 12px !important; font-weight: 700 !important; color: #10263c !important; background: #ffffff !important; border: 1px solid #ffffff !important; border-radius: 6px !important; cursor: pointer !important;">Cancel</button>
-          <button type="button" id="ubit-confirm-print-copies-btn" class="ubit-popup-action-box" style="padding: 7px 20px !important; font-size: 12px !important; font-weight: 700 !important; color: #ffffff !important; background: #10263c !important; border: 1.5px solid #ffffff !important; border-radius: 6px !important; cursor: pointer !important;">Print</button>
+          <button type="button" id="ubit-confirm-print-copies-btn" class="ubit-popup-action-box" style="padding: 7px 20px !important; font-size: 12px !important; font-weight: 700 !important; color: #ffffff !important; background: #10263c !important; border: 1.5px solid #ffffff !important; border-radius: 6px !important; cursor: pointer !important;">${confirmLabel}</button>
         </div>
       </div>
     `;
@@ -14149,18 +14151,28 @@ window.__ubitDownloadFYStatementsToFolders = async function(opts) {
       syncInFlight = true;
       try {
         const idxRes = await fetchCloudFile1s('data/companies/index.json');
+        let knownIds = null;
         if (idxRes && !idxRes.notModified && Array.isArray(idxRes.data)) {
           const prev = localStorage.getItem('ubit_erp_cloud_companies_index_v1');
           const next = JSON.stringify(idxRes.data);
           if (prev !== next) {
             localStorage.setItem('ubit_erp_cloud_companies_index_v1', next);
           }
+          knownIds = new Set(idxRes.data.map(c => c && c.id).filter(Boolean));
+        } else {
+          try {
+            const cachedIdx = JSON.parse(localStorage.getItem('ubit_erp_cloud_companies_index_v1') || 'null');
+            if (Array.isArray(cachedIdx)) knownIds = new Set(cachedIdx.map(c => c && c.id).filter(Boolean));
+          } catch (e) {}
         }
 
         const activeId = localStorage.getItem('gst_erp_active_company_id');
-        if (activeId && activeId !== 'comp_demo' && !activeId.includes('demo')) {
+        if (!window.__ubitMissingCloudCompanyIds) window.__ubitMissingCloudCompanyIds = new Set();
+        if (activeId && activeId !== 'comp_demo' && !activeId.includes('demo') && !window.__ubitMissingCloudCompanyIds.has(activeId) && (!knownIds || knownIds.has(activeId))) {
           const compRes = await fetchCloudFile1s(`data/companies/${activeId}.json`);
-          if (compRes && !compRes.notModified && compRes.data && typeof compRes.data === 'object') {
+          if (!compRes) {
+            window.__ubitMissingCloudCompanyIds.add(activeId);
+          } else if (!compRes.notModified && compRes.data && typeof compRes.data === 'object') {
             const key = `ubit_erp_cloud_company_${activeId}`;
             const prevComp = localStorage.getItem(key);
             const nextComp = JSON.stringify(compRes.data);
