@@ -3460,7 +3460,9 @@
     await saveCompanyToCloud(`${existingRec ? 'Updated' : 'Created'} ${txnType} ${docNo}`);
     closeFullModal();
     showToast(`${txnType} ${docNo} ${existingRec ? 'updated' : 'saved'} & synced`);
-    if (!existingRec && rec && rec.id) {
+    const _ntSaved = _normMobTxnType(txnType);
+    const _alwaysPreview = _ntSaved === 'sale' || _ntSaved === 'sale order' || _ntSaved === 'payment-in';
+    if (rec && rec.id && (!existingRec || _alwaysPreview)) {
       setTimeout(() => { try { previewTxn(rec.id, txnType); } catch (_e) { console.error('[UBIT Mobile Preview]', _e); } }, 120);
     }
   }
@@ -4062,43 +4064,19 @@
   }
 
   function printTxn(id, type, _ignoredOverrideTplId, overrideDocType) {
-    // Open native Android/OS print preview & printer selector directly (do NOT open in-app preview modal)
-    const allTxns = getAllTransactions();
-    const nt = _normMobTxnType(type);
-    const t = allTxns.find(x => x.id === id && (x._type === type || _normMobTxnType(x._type) === nt))
-      || allTxns.find(x => x.id === id);
-    if (!t) return;
-    const c = state.company || {};
-    const renderType = overrideDocType || type;
+    previewTxn(id, type, overrideDocType);
+  }
 
-    if (window.UbitMobileInvoice && typeof window.UbitMobileInvoice.renderInvoiceHtml === 'function' && typeof window.UbitMobileInvoice.printInvoiceHtml === 'function' && typeof window.__ubitRenderInvoiceDesign === 'function') {
-      const rendered = window.UbitMobileInvoice.renderInvoiceHtml(t, renderType, c);
-      _lastInvoicePreview = rendered;
-      window.UbitMobileInvoice.printInvoiceHtml(
-        rendered.html,
-        rendered.docTitle,
-        rendered.paperSize,
-        rendered.orientation,
-        rendered.paperWidthPx
-      );
-      return;
-    }
-
-    showToast('Print engine loading...');
-    setTimeout(() => {
-      if (window.UbitMobileInvoice && typeof window.UbitMobileInvoice.renderInvoiceHtml === 'function' && typeof window.UbitMobileInvoice.printInvoiceHtml === 'function' && typeof window.__ubitRenderInvoiceDesign === 'function') {
-        printTxn(id, type, _ignoredOverrideTplId, overrideDocType);
-      } else {
-        previewTxn(id, type, overrideDocType);
-      }
-    }, 350);
+  function _buildWhatsAppUrl(waPhone, rawText) {
+    const encText = encodeURIComponent(String(rawText || ''));
+    return waPhone
+      ? `https://wa.me/${waPhone}?text=${encText}`
+      : `https://api.whatsapp.com/send?text=${encText}`;
   }
 
   function openWhatsAppShare(phone, text) {
     const waPhone = formatWhatsAppPhone(phone);
     const rawText = String(text || '');
-    const encText = encodeURIComponent(rawText);
-    const isAndroid = /Android/i.test(navigator.userAgent || '');
 
     if (window.AndroidBridge && typeof window.AndroidBridge.openWhatsApp === 'function') {
       try {
@@ -4107,20 +4085,11 @@
       } catch (e) {}
     }
 
-    if (isAndroid) {
-      const apiFallback = waPhone
-        ? `https://api.whatsapp.com/send?phone=${waPhone}&text=${encText}`
-        : `https://api.whatsapp.com/send?text=${encText}`;
-      const query = waPhone ? `phone=${waPhone}&text=${encText}` : `text=${encText}`;
-      const waIntent = `intent://send?${query}#Intent;scheme=whatsapp;package=com.whatsapp;S.browser_fallback_url=${encodeURIComponent(apiFallback)};end`;
-      window.location.href = waIntent;
-      return;
+    const waUrl = _buildWhatsAppUrl(waPhone, rawText);
+    const popup = window.open(waUrl, '_blank', 'noopener,noreferrer');
+    if (!popup) {
+      window.location.href = waUrl;
     }
-
-    const waUrl = waPhone
-      ? `https://api.whatsapp.com/send?phone=${waPhone}&text=${encText}`
-      : `https://api.whatsapp.com/send?text=${encText}`;
-    window.open(waUrl, '_blank', 'noopener');
   }
 
   function openGmailShare(subject, body, toEmail) {
@@ -4157,10 +4126,17 @@
     const waPhone = formatWhatsAppPhone(t.partyPhone || (partyMatch && partyMatch.phone) || '');
     const partyEmail = (t.partyEmail || (partyMatch && partyMatch.email) || '').trim();
 
+    const hasWaBridge = !!(window.AndroidBridge && typeof window.AndroidBridge.openWhatsApp === 'function');
+    const waHref = _buildWhatsAppUrl(waPhone, text);
+    const waLabel = waPhone ? 'WhatsApp (' + esc(waPhone) + ')' : 'WhatsApp';
+    const waRowHtml = hasWaBridge
+      ? `<button type="button" class="m-menu-row" onclick="UbitMobile.closeSheet();UbitMobile.openWhatsAppShare(${JSON.stringify(waPhone).replace(/"/g, '&quot;')},${JSON.stringify(text).replace(/"/g, '&quot;')})"><span class="m-menu-left">${waLabel}</span><span>›</span></button>`
+      : `<a class="m-menu-row" style="text-decoration:none;color:inherit;" href="${esc(waHref)}" target="_blank" rel="noopener noreferrer" onclick="UbitMobile.closeSheet()"><span class="m-menu-left">${waLabel}</span><span>›</span></a>`;
+
     openSheet(`
       <div class="m-sheet-header"><h3>Share ${esc(renderType)}</h3><button type="button" class="m-act-icon" onclick="UbitMobile.closeSheet()">✕</button></div>
       <div class="m-card" style="margin:0;box-shadow:none;border:none;padding:0;">
-        <button type="button" class="m-menu-row" onclick="UbitMobile.closeSheet();UbitMobile.openWhatsAppShare(${JSON.stringify(waPhone).replace(/"/g, '&quot;')},${JSON.stringify(text).replace(/"/g, '&quot;')})"><span class="m-menu-left">${waPhone ? 'WhatsApp (' + esc(waPhone) + ')' : 'WhatsApp'}</span><span>›</span></button>
+        ${waRowHtml}
         <button type="button" class="m-menu-row" onclick="UbitMobile.closeSheet();UbitMobile.openGmailShare(${JSON.stringify(title).replace(/"/g, '&quot;')},${JSON.stringify(text).replace(/"/g, '&quot;')},${JSON.stringify(partyEmail).replace(/"/g, '&quot;')})"><span class="m-menu-left">Share via Email</span><span>›</span></button>
         <button type="button" class="m-menu-row" onclick="UbitMobile.closeSheet();UbitMobile.downloadTxnPdf('${esc(id)}','${esc(type)}','${esc(overrideDocType || '')}')"><span class="m-menu-left">Download PDF</span><span>›</span></button>
       </div>

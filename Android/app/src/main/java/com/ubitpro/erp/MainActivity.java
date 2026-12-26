@@ -177,6 +177,15 @@ public class MainActivity extends AppCompatActivity {
                 Uri uri = request != null ? request.getUrl() : null;
                 if (uri == null) return false;
                 String scheme = uri.getScheme() != null ? uri.getScheme().toLowerCase() : "";
+                String host = uri.getHost() != null ? uri.getHost().toLowerCase() : "";
+                if ("wa.me".equals(host) || "api.whatsapp.com".equals(host) || "chat.whatsapp.com".equals(host)) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                        return true;
+                    } catch (Exception ignored) {
+                        return true;
+                    }
+                }
                 if ("whatsapp".equals(scheme) || "mailto".equals(scheme) || "tel".equals(scheme)) {
                     try {
                         startActivity(new Intent(Intent.ACTION_VIEW, uri));
