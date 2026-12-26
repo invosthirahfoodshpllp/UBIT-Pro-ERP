@@ -1654,6 +1654,9 @@
           <button type="button" class="m-menu-row" onclick="UbitMobile.openInvoiceDesigner()">
             <span class="m-menu-left">Invoice Design</span><span>›</span>
           </button>
+          <button type="button" class="m-menu-row" onclick="UbitMobile.openPrefixSuffixSettings()">
+            <span class="m-menu-left">Prefix &amp; Suffix</span><span>›</span>
+          </button>
           <button type="button" class="m-menu-row" onclick="UbitMobile.openSettings()">
             <span class="m-menu-left">Settings</span><span>›</span>
           </button>
@@ -1791,10 +1794,10 @@
       rows.push(`<button type="button" class="m-menu-row" onclick="UbitMobile.closeSheet();UbitMobile.printTxn('${esc(id)}','${esc(type)}')"><span class="m-menu-left">Print</span><span>›</span></button>`);
       rows.push(`<button type="button" class="m-menu-row" onclick="UbitMobile.closeSheet();UbitMobile.shareTxn('${esc(id)}','${esc(type)}')"><span class="m-menu-left">Share</span><span>›</span></button>`);
       if (isSale) {
-        rows.push(`<button type="button" class="m-menu-row" onclick="UbitMobile.closeSheet();UbitMobile.openTxnForm('Payment-In','${esc(partyId)}')"><span class="m-menu-left">Receive Payment</span><span>›</span></button>`);
+        rows.push(`<button type="button" class="m-menu-row" onclick="UbitMobile.closeSheet();UbitMobile.openTxnForm('Payment-In','${esc(partyId)}',null,{linkInvoiceId:'${esc(id)}'})"><span class="m-menu-left">Receive Payment</span><span>›</span></button>`);
         rows.push(`<button type="button" class="m-menu-row" onclick="UbitMobile.closeSheet();UbitMobile.convertTxnToReturn('${esc(id)}','${esc(type)}')"><span class="m-menu-left">Convert to Return</span><span>›</span></button>`);
       } else if (isPurchase) {
-        rows.push(`<button type="button" class="m-menu-row" onclick="UbitMobile.closeSheet();UbitMobile.openTxnForm('Payment-Out','${esc(partyId)}')"><span class="m-menu-left">Make Payment</span><span>›</span></button>`);
+        rows.push(`<button type="button" class="m-menu-row" onclick="UbitMobile.closeSheet();UbitMobile.openTxnForm('Payment-Out','${esc(partyId)}',null,{linkInvoiceId:'${esc(id)}'})"><span class="m-menu-left">Make Payment</span><span>›</span></button>`);
         rows.push(`<button type="button" class="m-menu-row" onclick="UbitMobile.closeSheet();UbitMobile.convertTxnToReturn('${esc(id)}','${esc(type)}')"><span class="m-menu-left">Convert to Return</span><span>›</span></button>`);
       }
       if (isSale || isPurchase || isOrderOrQuote) {
@@ -2008,19 +2011,62 @@
     return map[txnType] || map['Sale'];
   }
 
+  const DOC_NUM_DEFAULTS = {
+    sale: { label: 'Sale', enabledPrefix: true, prefix: 'NT/26-27/', prefixes: ['E', 'GST', 'NT', 'NT/25-26/', 'NT/26-27/'], enabledSuffix: false, suffix: '', suffixes: ['/26-27', '/2026-27', '-A', '-B'] },
+    saleOrder: { label: 'Sale Order', enabledPrefix: true, prefix: 'NT-SO/26-27/', prefixes: ['SO-', 'NT-SO/25-26/', 'NT-SO/26-27/'], enabledSuffix: false, suffix: '', suffixes: ['/26-27', '/2026-27'] },
+    creditNote: { label: 'Credit Note', enabledPrefix: true, prefix: 'CN/26-27/', prefixes: ['CN/', 'NT-CN/25-26/', 'NT-CN/26-27/'], enabledSuffix: false, suffix: '', suffixes: ['/26-27', '/2026-27'] },
+    purchaseOrder: { label: 'Purchase Order', enabledPrefix: true, prefix: 'NT-PO/26-27/', prefixes: ['PO-', 'NT-PO/25-26/', 'NT-PO/26-27/'], enabledSuffix: false, suffix: '', suffixes: ['/26-27', '/2026-27'] },
+    estimate: { label: 'Estimate', enabledPrefix: true, prefix: 'NT-EST/26-27/', prefixes: ['EST-', 'NT-EST/25-26/', 'NT-EST/26-27/'], enabledSuffix: false, suffix: '', suffixes: ['/26-27', '/2026-27'] },
+    proformaInvoice: { label: 'Proforma Invoice', enabledPrefix: true, prefix: 'NT-PIN/26-27/', prefixes: ['PIN-', 'NT-PIN/25-26/', 'NT-PIN/26-27/'], enabledSuffix: false, suffix: '', suffixes: ['/26-27', '/2026-27'] },
+    deliveryChallan: { label: 'Delivery Challan', enabledPrefix: true, prefix: 'NT-DC/26-27/', prefixes: ['DC-', 'NT-DC/25-26/', 'NT-DC/26-27/'], enabledSuffix: false, suffix: '', suffixes: ['/26-27', '/2026-27'] },
+    paymentIn: { label: 'Payment In', enabledPrefix: true, prefix: 'NT-PI/26-27/', prefixes: ['PI-', 'NT-PI/25-26/', 'NT-PI/26-27/'], enabledSuffix: false, suffix: '', suffixes: ['/26-27', '/2026-27'] },
+    expense: { label: 'Expense', enabledPrefix: true, prefix: 'EXP-', prefixes: ['EXP-', 'EX-'], enabledSuffix: false, suffix: '', suffixes: ['/26-27', '/2026-27'] },
+    stockTransfer: { label: 'Stock Transfer', enabledPrefix: true, prefix: 'T-', prefixes: ['T-', 'TRF-'], enabledSuffix: false, suffix: '', suffixes: ['/26-27', '/2026-27'] },
+    debitNote: { label: 'Debit Note', enabledPrefix: true, prefix: 'DN-', prefixes: ['DN-', 'NT-DN/25-26/', 'NT-DN/26-27/'], enabledSuffix: false, suffix: '', suffixes: ['/26-27', '/2026-27'] },
+    paymentOut: { label: 'Payment Out', enabledPrefix: true, prefix: 'PAY-OUT', prefixes: ['PAY-OUT', 'PO-'], enabledSuffix: false, suffix: '', suffixes: ['/26-27', '/2026-27'] }
+  };
+
+  function getDocNumConfigKey(meta) {
+    if (!meta || !meta.key) return null;
+    const map = {
+      sales: 'sale',
+      saleOrders: 'saleOrder',
+      creditNotes: 'creditNote',
+      purchaseOrders: 'purchaseOrder',
+      quotations: 'estimate',
+      proformaInvoices: 'proformaInvoice',
+      deliveryChallans: 'deliveryChallan',
+      paymentsIn: 'paymentIn',
+      expenses: 'expense',
+      debitNotes: 'debitNote',
+      paymentsOut: 'paymentOut'
+    };
+    return map[meta.key] || null;
+  }
+
   function nextTxnDocNumber(c, meta) {
     const pools = [meta.key].concat(meta.altKeys || []).map(k => Array.isArray(c[k]) ? c[k] : []);
     const arr = [].concat(...pools);
+    const cfgKey = getDocNumConfigKey(meta);
+    const cfgAll = c && c.meta && c.meta.docNumberingConfig && c.meta.docNumberingConfig.types;
+    const cfg = cfgKey && cfgAll && cfgAll[cfgKey] ? cfgAll[cfgKey] : null;
+    const usePrefix = cfg ? cfg.enabledPrefix !== false : true;
+    const useSuffix = cfg ? cfg.enabledSuffix === true : false;
+    const rawPre = usePrefix ? (cfg && cfg.prefix !== undefined ? String(cfg.prefix) : String(meta.prefix || '')) : '';
+    const suffix = useSuffix && cfg && cfg.suffix ? String(cfg.suffix) : '';
+    const fmtPre = rawPre ? (/[\/-]$/.test(rawPre) ? rawPre : rawPre + '-') : '';
+
     let maxSeq = arr.length;
     arr.forEach(x => {
       const raw = String(x && (x[meta.numField] || x.invoiceNo || x.invoiceNumber || x.billNo || x.orderNo || x.quotationNo || x.challanNo || x.receiptNo || x.voucherNo || x.noteNo || x.number) || '');
-      const nums = raw.match(/\d+/g);
+      const cleanRaw = (suffix && raw.endsWith(suffix)) ? raw.slice(0, -suffix.length) : raw;
+      const nums = cleanRaw.match(/\d+/g);
       if (nums && nums.length) {
         const last = parseInt(nums[nums.length - 1], 10);
         if (!isNaN(last) && last > maxSeq) maxSeq = last;
       }
     });
-    return meta.prefix + String(maxSeq + 1).padStart(3, '0');
+    return fmtPre + String(maxSeq + 1).padStart(3, '0') + suffix;
   }
 
   function isDuplicateTxnDocNo(c, meta, docNo, excludeId) {
@@ -2351,7 +2397,7 @@
     openTxnForm(type, null, id);
   }
 
-  function openTxnForm(txnType, preselectPartyId, editTxnId) {
+  function openTxnForm(txnType, preselectPartyId, editTxnId, opts) {
     const c = state.company || {};
     const meta = getTxnMeta(txnType);
     const isPayment = txnType === 'Payment-In' || txnType === 'Payment-Out' || txnType === 'Expenses' || txnType === 'P2P Transfer';
@@ -2359,6 +2405,8 @@
     const hasSettlement = !isPayment && txnType !== 'Sale Order' && txnType !== 'Purchase Order' && txnType !== 'Estimate' && txnType !== 'Estimate/Quotation' && txnType !== 'Delivery Challan' && txnType !== 'Proforma Invoice';
     const today = new Date().toISOString().slice(0, 10);
 
+    const dupSource = (opts && opts.duplicateFrom) ? opts.duplicateFrom : null;
+    const linkInvoiceId = (opts && opts.linkInvoiceId) ? String(opts.linkInvoiceId) : '';
     let existing = null;
     let sourceKey = meta.key;
     if (editTxnId) {
@@ -2366,35 +2414,53 @@
       existing = found.rec;
       sourceKey = found.sourceKey;
     }
+    const seed = existing || dupSource;
 
     const isDebitNote = txnType === 'Debit Note' || txnType === 'Purchase Return';
     const isPurchaseManual = txnType === 'Purchase';
     const docNum = existing
       ? (existing[meta.numField] || existing.invoiceNo || existing.invoiceNumber || existing.number || ((isDebitNote || isPurchaseManual) ? '' : nextTxnDocNumber(c, meta)))
       : ((isDebitNote || isPurchaseManual) ? '' : nextTxnDocNumber(c, meta));
-    const refBillNo = existing ? (existing.originalBillNo || existing.refNo || existing.billNo || '') : '';
+    const refBillNo = existing ? (existing.originalBillNo || existing.refNo || existing.billNo || '') : (isDebitNote ? '' : (dupSource ? (dupSource.originalBillNo || dupSource.refNo || '') : ''));
     const docDate = existing ? String(existing.date || today).slice(0, 10) : today;
     const dueDate = existing ? String(existing.dueDate || docDate).slice(0, 10) : today;
 
     txnFormState.txnType = txnType;
     txnFormState.editId = existing ? existing.id : null;
     txnFormState.editSourceKey = sourceKey;
-    txnFormState.partyId = existing ? (existing.partyId || '') : (preselectPartyId || '');
+    txnFormState.partyId = seed ? (seed.partyId || preselectPartyId || '') : (preselectPartyId || '');
     txnFormState.partyQuery = '';
-    txnFormState.taxMode = (existing && existing.taxMode) || 'exclusive';
-    txnFormState.billDiscount = existing ? toNum(existing.discount || existing.billDiscount || 0) : 0;
-    txnFormState.additionalCharges = existing ? toNum(existing.charges || existing.additionalCharges || 0) : 0;
+    txnFormState.taxMode = (seed && seed.taxMode) || 'exclusive';
+    txnFormState.billDiscount = seed ? toNum(seed.discount || seed.billDiscount || 0) : 0;
+    txnFormState.additionalCharges = seed ? toNum(seed.charges || seed.additionalCharges || 0) : 0;
+    txnFormState.chargeType = seed ? (seed.chargeType || '') : '';
     txnFormState.linkedMap = {};
     if (existing && Array.isArray(existing.linkedInvoices)) {
       existing.linkedInvoices.forEach(li => {
         if (li && li.invoiceId) txnFormState.linkedMap[li.invoiceId] = toNum(li.amount || 0);
       });
+    } else if (!existing && linkInvoiceId && (txnType === 'Payment-In' || txnType === 'Payment-Out')) {
+      const pendingBills = getPendingPartyBillsForLinking(txnFormState.partyId, txnType);
+      const targetBill = pendingBills.find(b => b.id === linkInvoiceId);
+      if (targetBill && targetBill.due > 0) {
+        txnFormState.linkedMap[targetBill.id] = Number(targetBill.due.toFixed(2));
+      } else {
+        const pool = txnType === 'Payment-In' ? [].concat(c.sales || [], c.transactions || []) : (c.purchases || []);
+        const rawBill = pool.find(b => b && b.id === linkInvoiceId);
+        if (rawBill) {
+          const tot = toNum(rawBill.grandTotal ?? rawBill.totalAmount ?? rawBill.amount ?? 0);
+          const pd = toNum(rawBill.paidAmount ?? rawBill.receivedAmount ?? 0);
+          const due = Math.max(0, rawBill.balanceDue !== undefined ? toNum(rawBill.balanceDue) : (tot - pd));
+          if (due > 0) txnFormState.linkedMap[rawBill.id] = Number(due.toFixed(2));
+        }
+      }
     }
     txnFormState.amountLocked = Object.keys(txnFormState.linkedMap).length > 0;
+    const preLinkedSum = Object.values(txnFormState.linkedMap).reduce((s, v) => s + toNum(v), 0);
     txnFormState.showMoreDetails = true;
 
-    if (existing && Array.isArray(existing.items) && existing.items.length) {
-      txnFormState.rows = existing.items.map(it => Object.assign(blankTxnRow(), it, {
+    if (seed && Array.isArray(seed.items) && seed.items.length) {
+      txnFormState.rows = seed.items.map(it => Object.assign(blankTxnRow(), JSON.parse(JSON.stringify(it)), {
         hsn: it.hsn || it.hsnCode || '',
         price: toNum(it.price ?? it.rate ?? 0),
         gstRate: Number(it.gstRate ?? it.taxRate ?? it.gst ?? 5)
@@ -2403,7 +2469,7 @@
       txnFormState.rows = [blankTxnRow()];
     }
 
-    const selMode = (existing && existing.paymentMode) || 'Cash';
+    const selMode = (seed && seed.paymentMode) || 'Cash';
     const expCats = ['Office Rent', 'Electricity & Water', 'Staff Salary', 'Transport & Freight', 'Packaging & Supplies', 'Fuel & Travel', 'Maintenance & Repairs', 'Marketing & Ads', 'Other'];
 
     const bodyHtml = `
@@ -2519,7 +2585,7 @@
                   <label class="m-web-label" style="margin:0;">Amount (₹) *</label>
                   <span id="mTxnAmountLockBadge" class="m-web-lock-badge" style="display:${txnFormState.amountLocked ? 'inline-flex' : 'none'};">Locked</span>
                 </div>
-                <input type="number" step="0.01" id="mTxnAmount" class="m-web-input" value="${existing ? toNum(existing.amount || existing.totalAmount || 0) : ''}" placeholder="0.00" ${txnFormState.amountLocked ? 'readonly' : ''} required />
+                <input type="number" step="0.01" id="mTxnAmount" class="m-web-input" value="${txnFormState.amountLocked ? Number(preLinkedSum.toFixed(2)) : (seed ? toNum(seed.amount || seed.totalAmount || 0) : '')}" placeholder="0.00" ${txnFormState.amountLocked ? 'readonly style="background:#f1f5f9;color:#475569;cursor:not-allowed;"' : ''} onclick="if(this.readOnly)UbitMobile.toastLockedAmount()" required />
               </div>
             </div>
             ${txnType !== 'P2P Transfer' ? `
@@ -2554,31 +2620,31 @@
               <div class="m-web-grid-2" style="margin-bottom:8px;">
                 <div>
                   <label class="m-web-label">Marketing Person</label>
-                  <input type="text" id="mTxnMarketingStaff" class="m-web-input" value="${esc(existing ? (existing.marketingStaff || existing.marketingPerson || '') : '')}" placeholder="Staff name" />
+                  <input type="text" id="mTxnMarketingStaff" class="m-web-input" value="${esc(seed ? (seed.marketingStaff || seed.marketingPerson || '') : '')}" placeholder="Staff name" />
                 </div>
                 <div>
                   <label class="m-web-label">E-Way Bill No</label>
-                  <input type="text" id="mTxnEwayBill" class="m-web-input" maxlength="16" value="${esc(existing ? (existing.ewayBillNo || '') : '')}" placeholder="12-16 digits" />
+                  <input type="text" id="mTxnEwayBill" class="m-web-input" maxlength="16" value="${esc(seed ? (seed.ewayBillNo || '') : '')}" placeholder="12-16 digits" />
                 </div>
               </div>
               <div class="m-web-grid-2">
                 <div>
                   <label class="m-web-label">PO / Ref No</label>
-                  <input type="text" id="mTxnPoNo" class="m-web-input" value="${esc(existing ? (existing.poNumber || '') : '')}" placeholder="Optional PO No" />
+                  <input type="text" id="mTxnPoNo" class="m-web-input" value="${esc(seed ? (seed.poNumber || '') : '')}" placeholder="Optional PO No" />
                 </div>
                 <div>
                   <label class="m-web-label">Place of Supply</label>
-                  <input type="text" id="mTxnPlaceSupply" class="m-web-input" value="${esc(existing ? (existing.placeOfSupply || '') : ((c.meta && c.meta.state) || c.state || ''))}" placeholder="State" />
+                  <input type="text" id="mTxnPlaceSupply" class="m-web-input" value="${esc(seed ? (seed.placeOfSupply || '') : ((c.meta && c.meta.state) || c.state || ''))}" placeholder="State" />
                 </div>
               </div>
               <div style="margin-top:8px;">
                 <label class="m-web-label">Shipping Address</label>
-                <input type="text" id="mTxnShipAddr" class="m-web-input" value="${esc(existing ? (existing.shippingAddress || '') : '')}" placeholder="Leave blank if same as billing address" />
+                <input type="text" id="mTxnShipAddr" class="m-web-input" value="${esc(seed ? (seed.shippingAddress || '') : '')}" placeholder="Leave blank if same as billing address" />
               </div>
               ${['Sale Invoice', 'Sale Order', 'Delivery Challan', 'Credit Note', 'Sale Return'].includes(txnType) ? `
               <div style="margin-top:8px;">
                 <label class="m-web-label">Vehicle No</label>
-                <input type="text" id="mTxnVehicleNo" class="m-web-input" value="${esc(existing ? (existing.vehicleNo || existing.vehicleNumber || '') : '')}" placeholder="e.g. TN-30-AB-1234" />
+                <input type="text" id="mTxnVehicleNo" class="m-web-input" value="${esc(seed ? (seed.vehicleNo || seed.vehicleNumber || '') : '')}" placeholder="e.g. TN-30-AB-1234" />
               </div>` : ''}
             </div>
           </div>
@@ -2633,7 +2699,7 @@
                     <label class="m-web-label" style="margin:0;">${isPurchaseLike ? 'Paid Amount (₹)' : 'Received (₹)'}</label>
                     <button type="button" onclick="UbitMobile.fillFullTxnPaid()" style="border:none;background:none;padding:0;font-size:10px;font-weight:800;color:#10263c;text-decoration:underline;cursor:pointer;">Full</button>
                   </div>
-                  <input type="number" step="0.01" id="mTxnPaid" class="m-web-input" value="${existing ? toNum(existing.paidAmount ?? existing.receivedAmount ?? 0) : 0}" oninput="UbitMobile.updateTxnSummaryDom()" />
+                  <input type="number" step="0.01" id="mTxnPaid" class="m-web-input" value="${seed ? toNum(seed.paidAmount ?? seed.receivedAmount ?? 0) : 0}" oninput="UbitMobile.updateTxnSummaryDom()" />
                 </div>
               </div>
               <div style="display:flex;justify-content:space-between;margin-top:8px;font-size:11px;font-weight:700;color:#475569;">
@@ -2645,8 +2711,8 @@
         `}
 
         <div class="m-web-section-card">
-          <label class="m-web-label">Notes &amp; Terms</label>
-          <textarea id="mTxnNotes" rows="2" class="m-web-input" placeholder="Optional remarks or terms...">${esc(existing ? (existing.notes || '') : '')}</textarea>
+          <label class="m-web-label">${(txnType === 'Payment-In' || txnType === 'Payment-Out') ? 'Notes' : 'Notes &amp; Terms'}</label>
+          <textarea id="mTxnNotes" rows="2" class="m-web-input" placeholder="${(txnType === 'Payment-In' || txnType === 'Payment-Out') ? 'Optional notes...' : 'Optional remarks or terms...'}">${esc(seed ? (seed.notes || '') : '')}</textarea>
         </div>
 
         <div class="m-web-footer-bar">
@@ -2775,6 +2841,10 @@
     updateTxnSummaryDom();
   }
 
+  function toastLockedAmount() {
+    showToast('Reset linked invoices to edit payment amount');
+  }
+
   function syncPaymentAmountLock() {
     const keys = Object.keys(txnFormState.linkedMap);
     txnFormState.amountLocked = keys.length > 0;
@@ -2784,8 +2854,14 @@
       const sum = keys.reduce((s, k) => s + toNum(txnFormState.linkedMap[k]), 0);
       amtEl.value = Number(sum.toFixed(2));
       amtEl.readOnly = true;
+      amtEl.style.background = '#f1f5f9';
+      amtEl.style.color = '#475569';
+      amtEl.style.cursor = 'not-allowed';
     } else if (amtEl) {
       amtEl.readOnly = false;
+      amtEl.style.background = '';
+      amtEl.style.color = '';
+      amtEl.style.cursor = '';
     }
     if (badge) badge.style.display = txnFormState.amountLocked ? 'inline-flex' : 'none';
   }
@@ -3827,6 +3903,45 @@
   }
 
   let _lastInvoicePreview = null;
+  let _invPreviewZoom = 1;
+
+  function setInvoicePreviewZoom(nextZoom) {
+    const z = Math.max(1, Math.min(3.5, Number(nextZoom) || 1));
+    _invPreviewZoom = Number(z.toFixed(2));
+    scaleMobileInvoicePreview();
+    const lbl = document.getElementById('mInvZoomLabel');
+    if (lbl) lbl.textContent = Math.round(_invPreviewZoom * 100) + '%';
+  }
+
+  function stepInvoicePreviewZoom(delta) {
+    setInvoicePreviewZoom(_invPreviewZoom + delta);
+  }
+
+  function bindInvoicePreviewPinch() {
+    const vp = document.getElementById('mInvPreviewViewport');
+    if (!vp || vp.dataset.pinchBound === '1') return;
+    vp.dataset.pinchBound = '1';
+    let startDist = 0;
+    let startZoom = 1;
+    vp.addEventListener('touchstart', (e) => {
+      if (e.touches && e.touches.length === 2) {
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        startDist = Math.hypot(dx, dy);
+        startZoom = _invPreviewZoom;
+      }
+    }, { passive: true });
+    vp.addEventListener('touchmove', (e) => {
+      if (startDist > 10 && e.touches && e.touches.length === 2) {
+        e.preventDefault();
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        const dist = Math.hypot(dx, dy);
+        setInvoicePreviewZoom(startZoom * (dist / startDist));
+      }
+    }, { passive: false });
+    vp.addEventListener('touchend', () => { startDist = 0; }, { passive: true });
+  }
 
   function scaleMobileInvoicePreview() {
     const vp = document.getElementById('mInvPreviewViewport');
@@ -3835,11 +3950,12 @@
     if (!vp || !sizer || !stage) return;
     const targetW = Number(stage.getAttribute('data-paper-w') || 760) || 760;
     const availW = Math.max(240, vp.clientWidth);
-    const scale = Math.min(1, availW / targetW);
+    const fitScale = Math.min(1, availW / targetW);
+    const scale = fitScale * (_invPreviewZoom || 1);
     stage.style.width = targetW + 'px';
     stage.style.transformOrigin = 'top left';
     stage.style.transform = `scale(${scale})`;
-    sizer.style.width = Math.round(targetW * scale) + 'px';
+    sizer.style.width = Math.ceil(targetW * scale) + 'px';
     const naturalH = stage.scrollHeight || stage.offsetHeight || 1075;
     const scaledH = Math.ceil(naturalH * scale);
     const fillH = Math.max(scaledH, vp.clientHeight || 0);
@@ -3892,9 +4008,19 @@
     if (window.UbitMobileInvoice && typeof window.UbitMobileInvoice.renderInvoiceHtml === 'function' && typeof window.__ubitRenderInvoiceDesign === 'function') {
       const rendered = window.UbitMobileInvoice.renderInvoiceHtml(t, renderType, c);
       _lastInvoicePreview = rendered;
+      _invPreviewZoom = 1;
 
       openFullModal(`${docTitle} — Preview`, `
         <div class="m-inv-fullscreen-wrap">
+          <div class="m-inv-zoom-bar no-print">
+            <span style="font-size:11px;font-weight:700;color:#475569;">Zoom</span>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <button type="button" class="m-inv-zoom-btn" onclick="UbitMobile.stepInvoicePreviewZoom(-0.35)" aria-label="Zoom Out">−</button>
+              <span id="mInvZoomLabel" style="font-size:11px;font-weight:700;color:#0f172a;min-width:40px;text-align:center;">100%</span>
+              <button type="button" class="m-inv-zoom-btn" onclick="UbitMobile.stepInvoicePreviewZoom(0.35)" aria-label="Zoom In">+</button>
+              <button type="button" class="m-inv-zoom-btn" style="width:auto;padding:0 8px;font-size:10.5px;" onclick="UbitMobile.setInvoicePreviewZoom(1)">Fit</button>
+            </div>
+          </div>
           <div class="m-inv-preview-viewport" id="mInvPreviewViewport">
             <div class="m-inv-preview-sizer" id="mInvPreviewSizer">
               <div class="m-inv-preview-stage m-inv-engine-host" id="mInvPreviewStage" data-paper-w="${rendered.paperWidthPx}">
@@ -3910,6 +4036,7 @@
         </div>
       `);
       requestAnimationFrame(() => {
+        bindInvoicePreviewPinch();
         scaleMobileInvoicePreview();
         setTimeout(scaleMobileInvoicePreview, 80);
       });
@@ -5782,36 +5909,31 @@
     const c = state.company || {};
     const keys = ['sales', 'transactions', 'saleOrders', 'quotations', 'estimates', 'proformaInvoices', 'proformas', 'deliveryChallans', 'creditNotes', 'purchases', 'purchaseOrders', 'debitNotes', 'paymentsIn', 'paymentsOut', 'expenses'];
     let source = null;
-    let sourceKey = '';
     for (const k of keys) {
       const arr = c[k];
       if (Array.isArray(arr)) {
         const found = arr.find(x => x && x.id === id);
-        if (found) { source = found; sourceKey = k; break; }
+        if (found) { source = found; break; }
       }
     }
-    if (!source || !sourceKey) { showToast('Transaction not found'); return; }
+    if (!source) { showToast('Transaction not found'); return; }
     const copy = JSON.parse(JSON.stringify(source));
-    const ts = Date.now();
-    copy.id = `${sourceKey.slice(0, 3)}_${ts}`;
-    copy.date = new Date().toISOString().slice(0, 10);
-    copy.createdAt = new Date().toISOString();
+    delete copy.id;
     delete copy.isDeleted;
     delete copy.deletedAt;
-    const origNo = String(copy.invoiceNo || copy.billNo || copy.orderNo || copy.quotationNo || copy.challanNo || copy.receiptNo || copy.voucherNo || copy.number || '');
-    const dupNo = origNo ? `${origNo}-COPY` : `DUP-${String(ts).slice(-4)}`;
-    if (copy.invoiceNo !== undefined) copy.invoiceNo = dupNo;
-    else if (copy.billNo !== undefined) copy.billNo = dupNo;
-    else if (copy.orderNo !== undefined) copy.orderNo = dupNo;
-    else if (copy.quotationNo !== undefined) copy.quotationNo = dupNo;
-    else if (copy.challanNo !== undefined) copy.challanNo = dupNo;
-    else if (copy.receiptNo !== undefined) copy.receiptNo = dupNo;
-    else if (copy.voucherNo !== undefined) copy.voucherNo = dupNo;
-    else copy.number = dupNo;
-    c[sourceKey].unshift(copy);
-    await saveCompanyToCloud(`Duplicated ${type} #${origNo || id}`);
-    renderCurrentTab();
-    showToast(`Duplicated as #${dupNo}`);
+    delete copy.invoiceNo;
+    delete copy.invoiceNumber;
+    delete copy.billNo;
+    delete copy.orderNo;
+    delete copy.quotationNo;
+    delete copy.challanNo;
+    delete copy.receiptNo;
+    delete copy.voucherNo;
+    delete copy.noteNo;
+    delete copy.number;
+    delete copy.linkedInvoices;
+    openTxnForm(type, copy.partyId || '', null, { duplicateFrom: copy });
+    showToast('Opened as new ' + type + ' — verify number & save');
   }
 
   async function cancelTxn(id, type) {
@@ -5835,10 +5957,16 @@
   }
 
   function convertTxnToReturn(id, type) {
-    const t = getAllTransactions().find(x => x.id === id && x._type === type);
+    const nt = _normMobTxnType(type);
+    const t = getAllTransactions().find(x => x.id === id && (x._type === type || _normMobTxnType(x._type) === nt))
+      || getAllTransactions().find(x => x.id === id);
     if (!t) return;
-    const isSale = String(type || '').toLowerCase().includes('sale');
-    openTxnForm(isSale ? 'Credit Note' : 'Debit Note', t.partyId || '');
+    const isSale = nt === 'sale' || String(type || '').toLowerCase().includes('sale');
+    if (isSale) {
+      openTxnForm('Credit Note', t.partyId || '');
+    } else {
+      openTxnForm('Debit Note', t.partyId || '');
+    }
   }
 
   let _bulkStatusMode = 'active';
@@ -6044,10 +6172,21 @@
   function openInvoiceDesigner() {
     const c = state.company || {};
     const compMeta = c.meta || c;
+    const hCols = compMeta.hiddenColumns || c.hiddenColumns || {};
     _invDraft = {
       templateId: compMeta.templateId || compMeta.invoiceTemplate || c.templateId || c.invoiceTemplate || 'gst_template_1',
       paperSize: compMeta.paperSize || c.paperSize || 'A4',
       orientation: compMeta.orientation || c.orientation || 'portrait',
+      hiddenColumns: {
+        hsn: Boolean(hCols.hsn),
+        batch: Boolean(hCols.batch),
+        mrp: Boolean(hCols.mrp),
+        qty: Boolean(hCols.qty),
+        price: Boolean(hCols.price),
+        gst: Boolean(hCols.gst),
+        finalPrice: Boolean(hCols.finalPrice),
+        balanceDue: Boolean(hCols.balanceDue)
+      },
       hideEWayBill: Boolean(compMeta.hideEWayBill),
       hideEInvoice: Boolean(compMeta.hideEInvoice),
       hideVehicleNo: Boolean(compMeta.hideVehicleNo),
@@ -6055,8 +6194,23 @@
       hideAckSaleOrder: Boolean(compMeta.hideAckSaleOrder),
       hideAckCreditNote: Boolean(compMeta.hideAckCreditNote),
       hideAckDeliveryChallan: Boolean(compMeta.hideAckDeliveryChallan),
-      hideAckDebitNote: Boolean(compMeta.hideAckDebitNote)
+      hideAckDebitNote: Boolean(compMeta.hideAckDebitNote),
+      hideAckSales: Boolean(compMeta.hideAckSales),
+      enablePrintCopies: Boolean(compMeta.enablePrintCopies),
+      copyOriginal: compMeta.copyOriginal !== false,
+      copyDuplicate: compMeta.copyDuplicate !== false,
+      copyTriplicate: Boolean(compMeta.copyTriplicate),
+      customTitle: compMeta.customTitle || 'TAX INVOICE',
+      displayName: compMeta.name || c.name || '',
+      customTerms: compMeta.customTerms || '1. Goods once sold will not be taken back.\n2. Payment due within credit terms.'
     };
+    renderInvoiceDesignerModal();
+  }
+
+  function toggleInvDraftColumn(colKey, checked) {
+    if (!_invDraft) return;
+    if (!_invDraft.hiddenColumns) _invDraft.hiddenColumns = {};
+    _invDraft.hiddenColumns[colKey] = !!checked;
     renderInvoiceDesignerModal();
   }
 
@@ -6126,16 +6280,97 @@
             </select>
           </div>
         </div>
-        <div style="margin-top:10px;border-top:1px solid #e2e8f0;padding-top:8px;">
-          <label class="m-filter-row" style="padding:6px 0;"><span>Show Acknowledgement Slip</span><input type="checkbox" style="width:17px;height:17px;accent-color:#0f172a;" ${d.showAckSlip ? 'checked' : ''} onchange="UbitMobile.setInvDraftField('showAckSlip', this.checked)" /></label>
-          <label class="m-filter-row" style="padding:6px 0;"><span>Hide Ack on Sale Order</span><input type="checkbox" style="width:17px;height:17px;accent-color:#0f172a;" ${d.hideAckSaleOrder ? 'checked' : ''} onchange="UbitMobile.setInvDraftField('hideAckSaleOrder', this.checked)" /></label>
-          <label class="m-filter-row" style="padding:6px 0;"><span>Hide Ack on Credit Note</span><input type="checkbox" style="width:17px;height:17px;accent-color:#0f172a;" ${d.hideAckCreditNote ? 'checked' : ''} onchange="UbitMobile.setInvDraftField('hideAckCreditNote', this.checked)" /></label>
-          <label class="m-filter-row" style="padding:6px 0;"><span>Hide Ack on Delivery Challan</span><input type="checkbox" style="width:17px;height:17px;accent-color:#0f172a;" ${d.hideAckDeliveryChallan ? 'checked' : ''} onchange="UbitMobile.setInvDraftField('hideAckDeliveryChallan', this.checked)" /></label>
+        <div style="margin-top:10px;border-top:1px solid #e2e8f0;padding-top:10px;">
+          <div style="font-size:11px;font-weight:700;color:#475569;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.03em;">Billing Table Column Toggles</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+            ${[
+              { key: 'hsn', label: 'Hide HSN/SAC' },
+              { key: 'batch', label: 'Hide Batch No' },
+              { key: 'mrp', label: 'Hide MRP' },
+              { key: 'qty', label: 'Hide Qty' },
+              { key: 'price', label: 'Hide Price' },
+              { key: 'gst', label: 'Hide GST' },
+              { key: 'finalPrice', label: 'Hide Final Price' },
+              { key: 'balanceDue', label: 'Hide Balance Due' }
+            ].map(col => `
+              <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:#334155;padding:6px 8px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;">
+                <input type="checkbox" ${(d.hiddenColumns && d.hiddenColumns[col.key]) ? 'checked' : ''} onchange="UbitMobile.toggleInvDraftColumn('${col.key}', this.checked)" />
+                <span>${col.label}</span>
+              </label>
+            `).join('')}
+          </div>
         </div>
-        <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:#334155;margin-top:8px;padding:6px 8px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;">
-          <input type="checkbox" ${d.hideVehicleNo ? 'checked' : ''} onchange="UbitMobile.setInvDraftField('hideVehicleNo', this.checked)" />
-          <span>Hide Vehicle Number</span>
-        </label>
+        <div style="margin-top:10px;border-top:1px solid #e2e8f0;padding-top:10px;display:flex;flex-direction:column;gap:6px;">
+          <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:#334155;padding:6px 8px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;">
+            <input type="checkbox" ${d.hideEWayBill ? 'checked' : ''} onchange="UbitMobile.setInvDraftField('hideEWayBill', this.checked)" />
+            <span>Hide E-Way Bill Number</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:#334155;padding:6px 8px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;">
+            <input type="checkbox" ${d.hideEInvoice ? 'checked' : ''} onchange="UbitMobile.setInvDraftField('hideEInvoice', this.checked)" />
+            <span>Hide E-Invoice (IRN &amp; QR)</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:#334155;padding:6px 8px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;">
+            <input type="checkbox" ${d.hideVehicleNo ? 'checked' : ''} onchange="UbitMobile.setInvDraftField('hideVehicleNo', this.checked)" />
+            <span>Hide Vehicle Number</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:#334155;padding:6px 8px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;">
+            <input type="checkbox" ${d.showAckSlip ? 'checked' : ''} onchange="UbitMobile.setInvDraftField('showAckSlip', this.checked)" />
+            <span>Show Acknowledgement Slip</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:#334155;padding:6px 8px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;">
+            <input type="checkbox" ${d.hideAckSaleOrder ? 'checked' : ''} onchange="UbitMobile.setInvDraftField('hideAckSaleOrder', this.checked)" />
+            <span>Hide Ack on Sale Order</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:#334155;padding:6px 8px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;">
+            <input type="checkbox" ${d.hideAckCreditNote ? 'checked' : ''} onchange="UbitMobile.setInvDraftField('hideAckCreditNote', this.checked)" />
+            <span>Hide Ack on Credit Note</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:#334155;padding:6px 8px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;">
+            <input type="checkbox" ${d.hideAckDeliveryChallan ? 'checked' : ''} onchange="UbitMobile.setInvDraftField('hideAckDeliveryChallan', this.checked)" />
+            <span>Hide Ack on Delivery Challan</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:#334155;padding:6px 8px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;">
+            <input type="checkbox" ${d.hideAckDebitNote ? 'checked' : ''} onchange="UbitMobile.setInvDraftField('hideAckDebitNote', this.checked)" />
+            <span>Hide Ack on Debit Note</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:#334155;padding:6px 8px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;">
+            <input type="checkbox" ${d.hideAckSales ? 'checked' : ''} onchange="UbitMobile.setInvDraftField('hideAckSales', this.checked)" />
+            <span>Hide Ack on Sales Invoice</span>
+          </label>
+        </div>
+        <div style="margin-top:10px;border-top:1px solid #e2e8f0;padding-top:10px;display:flex;flex-direction:column;gap:6px;">
+          <div style="font-size:11px;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:0.03em;">Print Original / Duplicate Copies</div>
+          <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:#334155;padding:6px 8px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;">
+            <input type="checkbox" ${d.enablePrintCopies ? 'checked' : ''} onchange="UbitMobile.setInvDraftField('enablePrintCopies', this.checked)" />
+            <span>Print Original / Duplicate</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:#334155;padding:6px 8px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;">
+            <input type="checkbox" ${d.copyOriginal ? 'checked' : ''} onchange="UbitMobile.setInvDraftField('copyOriginal', this.checked)" />
+            <span>ORIGINAL FOR RECIPIENT</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:#334155;padding:6px 8px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;">
+            <input type="checkbox" ${d.copyDuplicate ? 'checked' : ''} onchange="UbitMobile.setInvDraftField('copyDuplicate', this.checked)" />
+            <span>DUPLICATE FOR TRANSPORTER</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:#334155;padding:6px 8px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;">
+            <input type="checkbox" ${d.copyTriplicate ? 'checked' : ''} onchange="UbitMobile.setInvDraftField('copyTriplicate', this.checked)" />
+            <span>TRIPLICATE FOR SUPPLIER</span>
+          </label>
+        </div>
+        <div style="margin-top:10px;border-top:1px solid #e2e8f0;padding-top:10px;display:flex;flex-direction:column;gap:8px;">
+          <div>
+            <label class="m-label">Invoice Document Title</label>
+            <input type="text" class="m-input" value="${esc(d.customTitle || 'TAX INVOICE')}" onchange="UbitMobile.setInvDraftField('customTitle', this.value)" />
+          </div>
+          <div>
+            <label class="m-label">Company Display / Trade Name</label>
+            <input type="text" class="m-input" value="${esc(d.displayName || '')}" onchange="UbitMobile.setInvDraftField('displayName', this.value)" />
+          </div>
+          <div>
+            <label class="m-label">Terms &amp; Conditions</label>
+            <textarea class="m-input" rows="2" onchange="UbitMobile.setInvDraftField('customTerms', this.value)">${esc(d.customTerms || '')}</textarea>
+          </div>
+        </div>
         <button type="button" class="btn-primary-pill" style="width:100%;margin-top:10px;" onclick="UbitMobile.saveInvoiceDesignSettings()">Set as Default & Save</button>
       </div>
       <div class="m-card" style="padding:8px;">
@@ -6172,52 +6407,146 @@
     if (!_invDraft || !state.company) return;
     const c = state.company;
     if (!c.meta || typeof c.meta !== 'object') c.meta = {};
-    Object.assign(c, {
+    const _savePayload = {
       templateId: _invDraft.templateId,
       invoiceTemplate: _invDraft.templateId,
       paperSize: _invDraft.paperSize,
       orientation: _invDraft.orientation,
+      hiddenColumns: Object.assign({}, _invDraft.hiddenColumns || {}),
       hideEWayBill: !!_invDraft.hideEWayBill,
       hideEInvoice: !!_invDraft.hideEInvoice,
       hideVehicleNo: !!_invDraft.hideVehicleNo,
-      hideEWayBill: !!_invDraft.hideEWayBill,
-      hideEInvoice: !!_invDraft.hideEInvoice,
-      hideVehicleNo: !!_invDraft.hideVehicleNo,
-      showAckSlip: _invDraft.showAckSlip,
-      hideAckSaleOrder: _invDraft.hideAckSaleOrder,
-      hideAckCreditNote: _invDraft.hideAckCreditNote,
-      hideAckDeliveryChallan: _invDraft.hideAckDeliveryChallan,
-      hideAckDebitNote: _invDraft.hideAckDebitNote
-    });
-    Object.assign(c.meta, {
-      templateId: _invDraft.templateId,
-      invoiceTemplate: _invDraft.templateId,
-      paperSize: _invDraft.paperSize,
-      orientation: _invDraft.orientation,
-      showAckSlip: _invDraft.showAckSlip,
-      hideAckSaleOrder: _invDraft.hideAckSaleOrder,
-      hideAckCreditNote: _invDraft.hideAckCreditNote,
-      hideAckDeliveryChallan: _invDraft.hideAckDeliveryChallan,
-      hideAckDebitNote: _invDraft.hideAckDebitNote
-    });
+      showAckSlip: _invDraft.showAckSlip !== false,
+      hideAckSaleOrder: !!_invDraft.hideAckSaleOrder,
+      hideAckCreditNote: !!_invDraft.hideAckCreditNote,
+      hideAckDeliveryChallan: !!_invDraft.hideAckDeliveryChallan,
+      hideAckDebitNote: !!_invDraft.hideAckDebitNote,
+      hideAckSales: !!_invDraft.hideAckSales,
+      enablePrintCopies: !!_invDraft.enablePrintCopies,
+      copyOriginal: _invDraft.copyOriginal !== false,
+      copyDuplicate: _invDraft.copyDuplicate !== false,
+      copyTriplicate: !!_invDraft.copyTriplicate,
+      customTitle: String(_invDraft.customTitle || 'TAX INVOICE'),
+      customTerms: String(_invDraft.customTerms || '')
+    };
+    if (_invDraft.displayName && String(_invDraft.displayName).trim()) {
+      _savePayload.name = String(_invDraft.displayName).trim();
+    }
+    Object.assign(c, _savePayload);
+    Object.assign(c.meta, _savePayload);
     try {
       const _cid = c.id || (c.meta && c.meta.id) || 'comp_demo';
-      localStorage.setItem('ubit_company_invoice_design_' + _cid, JSON.stringify({
-        templateId: _invDraft.templateId,
-        paperSize: _invDraft.paperSize,
-        orientation: _invDraft.orientation,
-        hideEWayBill: !!_invDraft.hideEWayBill,
-        hideEInvoice: !!_invDraft.hideEInvoice,
-        hideVehicleNo: !!_invDraft.hideVehicleNo,
-        showAckSlip: _invDraft.showAckSlip !== false,
-        hideAckSaleOrder: !!_invDraft.hideAckSaleOrder,
-        hideAckCreditNote: !!_invDraft.hideAckCreditNote,
-        hideAckDeliveryChallan: !!_invDraft.hideAckDeliveryChallan,
-        hideAckDebitNote: !!_invDraft.hideAckDebitNote
-      }));
+      localStorage.setItem('ubit_company_invoice_design_' + _cid, JSON.stringify(_savePayload));
     } catch (_e) {}
     await saveCompanyToCloud(`Updated default invoice design to ${_invDraft.templateId}`);
     showToast('Default Invoice Design saved!');
+    closeFullModal();
+  }
+
+  let _prefixSuffixDraft = null;
+
+  function openPrefixSuffixSettings() {
+    const c = state.company || {};
+    const saved = (c.meta && c.meta.docNumberingConfig && c.meta.docNumberingConfig.types) || {};
+    _prefixSuffixDraft = {};
+    Object.keys(DOC_NUM_DEFAULTS).forEach(k => {
+      const def = DOC_NUM_DEFAULTS[k];
+      const cur = saved[k] || {};
+      _prefixSuffixDraft[k] = {
+        label: def.label,
+        enabledPrefix: cur.enabledPrefix !== undefined ? cur.enabledPrefix !== false : def.enabledPrefix,
+        prefix: cur.prefix !== undefined ? String(cur.prefix) : def.prefix,
+        prefixes: Array.isArray(cur.prefixes) && cur.prefixes.length ? cur.prefixes.slice() : def.prefixes.slice(),
+        enabledSuffix: cur.enabledSuffix !== undefined ? cur.enabledSuffix === true : def.enabledSuffix,
+        suffix: cur.suffix !== undefined ? String(cur.suffix) : def.suffix,
+        suffixes: Array.isArray(cur.suffixes) && cur.suffixes.length ? cur.suffixes.slice() : def.suffixes.slice()
+      };
+    });
+    renderPrefixSuffixModal();
+  }
+
+  function updatePrefixSuffixSample(key) {
+    const row = _prefixSuffixDraft && _prefixSuffixDraft[key];
+    const sampleEl = document.getElementById('mPsSample_' + key);
+    if (!row || !sampleEl) return;
+    const pre = row.enabledPrefix && row.prefix ? (/[\/-]$/.test(row.prefix) ? row.prefix : row.prefix + '-') : '';
+    const suf = row.enabledSuffix && row.suffix ? row.suffix : '';
+    sampleEl.textContent = pre + '001' + suf;
+  }
+
+  function setPrefixSuffixField(key, field, value) {
+    if (!_prefixSuffixDraft || !_prefixSuffixDraft[key]) return;
+    _prefixSuffixDraft[key][field] = value;
+    updatePrefixSuffixSample(key);
+    if (field === 'enabledPrefix' || field === 'enabledSuffix') {
+      const inpId = field === 'enabledPrefix' ? 'mPsInput_prefix_' + key : 'mPsInput_suffix_' + key;
+      const inp = document.getElementById(inpId);
+      if (inp) inp.disabled = !value;
+    }
+  }
+
+  function pickPrefixSuffixPreset(key, field, value) {
+    if (!_prefixSuffixDraft || !_prefixSuffixDraft[key]) return;
+    _prefixSuffixDraft[key][field] = value;
+    const el = document.getElementById('mPsInput_' + field + '_' + key);
+    if (el) el.value = value;
+    updatePrefixSuffixSample(key);
+  }
+
+  function renderPrefixSuffixModal() {
+    const d = _prefixSuffixDraft || {};
+    const cardsHtml = Object.keys(DOC_NUM_DEFAULTS).map(key => {
+      const row = d[key];
+      if (!row) return '';
+      const pre = row.enabledPrefix && row.prefix ? (/[\/-]$/.test(row.prefix) ? row.prefix : row.prefix + '-') : '';
+      const suf = row.enabledSuffix && row.suffix ? row.suffix : '';
+      return `
+        <div class="m-card" style="margin-bottom:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <strong style="font-size:13px;color:#0f172a;">${esc(row.label)}</strong>
+            <span id="mPsSample_${key}" style="font-family:monospace;font-size:11px;font-weight:700;color:#0f172a;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:6px;padding:2px 6px;">${esc(pre + '001' + suf)}</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <div>
+              <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:#334155;padding:6px 8px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;margin-bottom:4px;">
+                <input type="checkbox" ${row.enabledPrefix ? 'checked' : ''} onchange="UbitMobile.setPrefixSuffixField('${key}','enabledPrefix',this.checked)" />
+                <span>Enable Prefix</span>
+              </label>
+              <input type="text" id="mPsInput_prefix_${key}" class="m-input" style="font-family:monospace;" value="${esc(row.prefix)}" ${row.enabledPrefix ? '' : 'disabled'} oninput="UbitMobile.setPrefixSuffixField('${key}','prefix',this.value)" placeholder="e.g. NT/26-27/" />
+              <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;">
+                ${(row.prefixes || []).map(p => `<button type="button" class="m-inv-tpl-chip" style="padding:3px 7px;font-size:10px;" onclick="UbitMobile.pickPrefixSuffixPreset('${key}','prefix','${esc(p)}')">${esc(p)}</button>`).join('')}
+              </div>
+            </div>
+            <div>
+              <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:#334155;padding:6px 8px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;margin-bottom:4px;">
+                <input type="checkbox" ${row.enabledSuffix ? 'checked' : ''} onchange="UbitMobile.setPrefixSuffixField('${key}','enabledSuffix',this.checked)" />
+                <span>Enable Suffix</span>
+              </label>
+              <input type="text" id="mPsInput_suffix_${key}" class="m-input" style="font-family:monospace;" value="${esc(row.suffix)}" ${row.enabledSuffix ? '' : 'disabled'} oninput="UbitMobile.setPrefixSuffixField('${key}','suffix',this.value)" placeholder="e.g. /26-27" />
+              <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;">
+                ${(row.suffixes || []).map(s => `<button type="button" class="m-inv-tpl-chip" style="padding:3px 7px;font-size:10px;" onclick="UbitMobile.pickPrefixSuffixPreset('${key}','suffix','${esc(s)}')">${esc(s)}</button>`).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+    const saveBtn = `<button type="button" class="m-web-btn-save" style="padding:5px 12px;font-size:12px;" onclick="UbitMobile.savePrefixSuffixSettings()">Save</button>`;
+    openFullModal('Prefix & Suffix', `
+      <div style="padding-bottom:16px;">
+        ${cardsHtml}
+        <button type="button" class="btn-primary-pill" style="width:100%;margin-top:6px;" onclick="UbitMobile.savePrefixSuffixSettings()">Save Prefix &amp; Suffix Settings</button>
+      </div>
+    `, saveBtn, { key: 'prefix_suffix_settings' });
+  }
+
+  async function savePrefixSuffixSettings() {
+    if (!_prefixSuffixDraft || !state.company) return;
+    const c = state.company;
+    if (!c.meta || typeof c.meta !== 'object') c.meta = {};
+    c.meta.docNumberingConfig = { types: JSON.parse(JSON.stringify(_prefixSuffixDraft)) };
+    await saveCompanyToCloud('Updated Prefix & Suffix numbering settings');
+    showToast('Prefix & Suffix settings saved!');
     closeFullModal();
   }
 
@@ -6853,7 +7182,15 @@
     cancelTxn,
     convertTxnToReturn,
     setInvDraftField,
+    toggleInvDraftColumn,
     saveInvoiceDesignSettings,
+    openPrefixSuffixSettings,
+    setPrefixSuffixField,
+    pickPrefixSuffixPreset,
+    savePrefixSuffixSettings,
+    setInvoicePreviewZoom,
+    stepInvoicePreviewZoom,
+    toastLockedAmount,
     shareItem: (id) => {
       const it = ((state.company && state.company.items) || []).find(x => x.id === id);
       if (!it) return;
