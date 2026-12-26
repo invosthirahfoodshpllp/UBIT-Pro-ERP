@@ -1862,6 +1862,51 @@ body.m-modal-open .m-content {
     max-width: 100%;
     background: #fff;
   }
+  body.ubit-solo-printing > :not(#ubitSoloPrintHost) {
+    display: none !important;
+  }
+  body.ubit-solo-printing #ubitSoloPrintHost {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    background: #fff !important;
+  }
+}
+
+body.ubit-solo-printing {
+  background: #fff !important;
+  overflow: auto !important;
+}
+body.ubit-solo-printing > :not(#ubitSoloPrintHost) {
+  display: none !important;
+}
+#ubitSoloPrintHost {
+  display: block;
+  width: 100%;
+  min-height: 100vh;
+  background: #fff;
+  color: #0f172a;
+}
+.ubit-solo-print-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+}
+#ubitSoloPrintCloseBtn {
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: #0f172a;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .m-cal-presets {

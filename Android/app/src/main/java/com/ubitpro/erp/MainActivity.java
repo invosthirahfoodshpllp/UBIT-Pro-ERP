@@ -58,6 +58,66 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
+        public void printHtml(String html, String title) {
+            runOnUiThread(() -> {
+                try {
+                    String jobTitle = (title != null && !title.trim().isEmpty()) ? title.trim() : "UBIT_Pro_ERP_Document";
+                    WebView printView = new WebView(MainActivity.this);
+                    WebSettings pws = printView.getSettings();
+                    pws.setJavaScriptEnabled(false);
+                    pws.setAllowFileAccess(false);
+                    printView.setWebViewClient(new WebViewClient() {
+                        @Override
+                        public void onPageFinished(WebView view, String url) {
+                            PrintManager printManager = (PrintManager) getSystemService(Context.PRINT_SERVICE);
+                            if (printManager != null) {
+                                PrintDocumentAdapter adapter = view.createPrintDocumentAdapter(jobTitle);
+                                printManager.print(jobTitle, adapter, new PrintAttributes.Builder().build());
+                            }
+                        }
+                    });
+                    printView.loadDataWithBaseURL("https://invosthirahfoodshpllp.github.io/UBIT-Pro-ERP/", html != null ? html : "", "text/html", "UTF-8", null);
+                } catch (Exception ignored) {
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void openWhatsApp(String phone, String text) {
+            runOnUiThread(() -> {
+                try {
+                    String cleanPhone = phone != null ? phone.replaceAll("[^0-9]", "") : "";
+                    String encText = Uri.encode(text != null ? text : "");
+                    if (!cleanPhone.isEmpty()) {
+                        Intent direct = new Intent(Intent.ACTION_VIEW, Uri.parse("whatsapp://send?phone=" + cleanPhone + "&text=" + encText));
+                        direct.setPackage("com.whatsapp");
+                        if (direct.resolveActivity(getPackageManager()) != null) {
+                            startActivity(direct);
+                            return;
+                        }
+                        Intent biz = new Intent(Intent.ACTION_VIEW, Uri.parse("whatsapp://send?phone=" + cleanPhone + "&text=" + encText));
+                        biz.setPackage("com.whatsapp.w4b");
+                        if (biz.resolveActivity(getPackageManager()) != null) {
+                            startActivity(biz);
+                            return;
+                        }
+                    }
+                    Intent picker = new Intent(Intent.ACTION_VIEW, Uri.parse("whatsapp://send?text=" + encText));
+                    picker.setPackage("com.whatsapp");
+                    if (picker.resolveActivity(getPackageManager()) != null) {
+                        startActivity(picker);
+                        return;
+                    }
+                    String fallbackUrl = !cleanPhone.isEmpty()
+                            ? "https://api.whatsapp.com/send?phone=" + cleanPhone + "&text=" + encText
+                            : "https://api.whatsapp.com/send?text=" + encText;
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(fallbackUrl)));
+                } catch (Exception ignored) {
+                }
+            });
+        }
+
+        @JavascriptInterface
         public void sharePdf(String base64Pdf, String fileName, String title, String text) {
             runOnUiThread(() -> {
                 try {
@@ -112,6 +172,38 @@ public class MainActivity extends AppCompatActivity {
         webView.addJavascriptInterface(new AndroidBridge(), "AndroidBridge");
         webView.setWebChromeClient(new WebChromeClient());
         webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri = request != null ? request.getUrl() : null;
+                if (uri == null) return false;
+                String scheme = uri.getScheme() != null ? uri.getScheme().toLowerCase() : "";
+                if ("whatsapp".equals(scheme) || "mailto".equals(scheme) || "tel".equals(scheme)) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                        return true;
+                    } catch (Exception ignored) {
+                        return true;
+                    }
+                }
+                if ("intent".equals(scheme)) {
+                    try {
+                        Intent intent = Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME);
+                        if (intent.resolveActivity(getPackageManager()) != null) {
+                            startActivity(intent);
+                        } else {
+                            String fallback = intent.getStringExtra("browser_fallback_url");
+                            if (fallback != null && !fallback.isEmpty()) {
+                                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(fallback)));
+                            }
+                        }
+                        return true;
+                    } catch (Exception ignored) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);

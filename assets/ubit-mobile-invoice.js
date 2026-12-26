@@ -538,17 +538,73 @@
     `;
   }
 
+  function cleanupSoloPrintHost() {
+    document.body.classList.remove("ubit-solo-printing");
+    const host = document.getElementById("ubitSoloPrintHost");
+    if (host) host.remove();
+    const st = document.getElementById("ubitSoloPrintStyle");
+    if (st) st.remove();
+  }
+
   function printInvoiceHtml(invoiceHtml, docTitle, paperSize, orientation, paperWidthPx) {
     const printCss = getSharedInvoicePrintCss(paperSize, orientation, paperWidthPx);
     const fullDoc = `<!doctype html><html><head><meta charset="utf-8"><title>${escHtml(docTitle || "Invoice")}</title><style>${printCss}</style></head><body><div class="print-root"><div class="print-sheet">${invoiceHtml}</div></div></body></html>`;
 
-    if (window.AndroidBridge && typeof window.AndroidBridge.printPage === "function") {
+    // 1. Dedicated offscreen WebView print (updated Android APK)
+    if (window.AndroidBridge && typeof window.AndroidBridge.printHtml === "function") {
       try {
-        window.AndroidBridge.printPage();
+        window.AndroidBridge.printHtml(fullDoc, docTitle || "UBIT_Document");
         return;
       } catch (e) {}
     }
 
+    // 2. Existing Android APK fallback: isolate ONLY this transaction inside the WebView
+    if (window.AndroidBridge && typeof window.AndroidBridge.printPage === "function") {
+      cleanupSoloPrintHost();
+      const styleEl = document.createElement("style");
+      styleEl.id = "ubitSoloPrintStyle";
+      styleEl.textContent = printCss;
+      document.head.appendChild(styleEl);
+
+      const host = document.createElement("div");
+      host.id = "ubitSoloPrintHost";
+      host.innerHTML = `<div class="ubit-solo-print-bar no-print"><button type="button" id="ubitSoloPrintCloseBtn">← Back</button><span>${escHtml(docTitle || "Print Preview")}</span></div><div class="print-root"><div class="print-sheet">${invoiceHtml}</div></div>`;
+      document.body.appendChild(host);
+      document.body.classList.add("ubit-solo-printing");
+
+      let cleaned = false;
+      const onDone = () => {
+        if (cleaned) return;
+        cleaned = true;
+        window.removeEventListener("afterprint", onDone);
+        window.removeEventListener("focus", onFocusDone);
+        document.removeEventListener("visibilitychange", onVisDone);
+        cleanupSoloPrintHost();
+      };
+      const onFocusDone = () => setTimeout(onDone, 350);
+      const onVisDone = () => { if (!document.hidden) setTimeout(onDone, 350); };
+
+      const closeBtn = document.getElementById("ubitSoloPrintCloseBtn");
+      if (closeBtn) closeBtn.onclick = onDone;
+      window.addEventListener("afterprint", onDone);
+
+      requestAnimationFrame(() => {
+        setTimeout(() => {
+          try {
+            window.AndroidBridge.printPage();
+            setTimeout(() => {
+              window.addEventListener("focus", onFocusDone);
+              document.addEventListener("visibilitychange", onVisDone);
+            }, 600);
+          } catch (e) {
+            onDone();
+          }
+        }, 80);
+      });
+      return;
+    }
+
+    // 3. Mobile / Desktop browsers: print via isolated hidden iframe (never whole app DOM)
     let iframe = document.getElementById("ubitMobilePrintFrame");
     if (iframe) iframe.remove();
     iframe = document.createElement("iframe");

@@ -4084,11 +4084,43 @@
       return;
     }
 
-    if (window.AndroidBridge && typeof window.AndroidBridge.printPage === 'function') {
-      window.AndroidBridge.printPage();
+    showToast('Print engine loading...');
+    setTimeout(() => {
+      if (window.UbitMobileInvoice && typeof window.UbitMobileInvoice.renderInvoiceHtml === 'function' && typeof window.UbitMobileInvoice.printInvoiceHtml === 'function' && typeof window.__ubitRenderInvoiceDesign === 'function') {
+        printTxn(id, type, _ignoredOverrideTplId, overrideDocType);
+      } else {
+        previewTxn(id, type, overrideDocType);
+      }
+    }, 350);
+  }
+
+  function openWhatsAppShare(phone, text) {
+    const waPhone = formatWhatsAppPhone(phone);
+    const rawText = String(text || '');
+    const encText = encodeURIComponent(rawText);
+    const isAndroid = /Android/i.test(navigator.userAgent || '');
+
+    if (window.AndroidBridge && typeof window.AndroidBridge.openWhatsApp === 'function') {
+      try {
+        window.AndroidBridge.openWhatsApp(waPhone, rawText);
+        return;
+      } catch (e) {}
+    }
+
+    if (isAndroid) {
+      const apiFallback = waPhone
+        ? `https://api.whatsapp.com/send?phone=${waPhone}&text=${encText}`
+        : `https://api.whatsapp.com/send?text=${encText}`;
+      const query = waPhone ? `phone=${waPhone}&text=${encText}` : `text=${encText}`;
+      const waIntent = `intent://send?${query}#Intent;scheme=whatsapp;package=com.whatsapp;S.browser_fallback_url=${encodeURIComponent(apiFallback)};end`;
+      window.location.href = waIntent;
       return;
     }
-    window.print();
+
+    const waUrl = waPhone
+      ? `https://api.whatsapp.com/send?phone=${waPhone}&text=${encText}`
+      : `https://api.whatsapp.com/send?text=${encText}`;
+    window.open(waUrl, '_blank', 'noopener');
   }
 
   function openGmailShare(subject, body, toEmail) {
@@ -4120,48 +4152,15 @@
     const amt = fmtMoney(t.grandTotal ?? t.totalAmount ?? t.amount ?? 0);
     const text = `${renderType} #${docNo} - ${t.partyName || ''} - ${amt}`;
 
-    // Try native Android share sheet (shows ALL installed apps) first
-    let pdf = null;
-    try {
-      if (window.UbitMobileInvoice && typeof window.UbitMobileInvoice.renderInvoiceHtml === 'function' && typeof window.UbitMobileInvoice.generateInvoicePdf === 'function' && typeof window.__ubitRenderInvoiceDesign === 'function') {
-        const rendered = window.UbitMobileInvoice.renderInvoiceHtml(t, renderType, state.company || {});
-        pdf = await window.UbitMobileInvoice.generateInvoicePdf(rendered, renderType);
-      }
-    } catch (e) {}
-
-    if (pdf && pdf.base64 && window.AndroidBridge && typeof window.AndroidBridge.sharePdf === 'function') {
-      try {
-        window.AndroidBridge.sharePdf(pdf.base64, pdf.filename, title, text);
-        return;
-      } catch (e) {}
-    }
-
-    if (typeof navigator.share === 'function') {
-      try {
-        if (pdf && pdf.bytes) {
-          const pdfFile = new File([pdf.bytes], pdf.filename || `${renderType}_${docNo}.pdf`, { type: 'application/pdf' });
-          if (!navigator.canShare || navigator.canShare({ files: [pdfFile] })) {
-            await navigator.share({ files: [pdfFile], title, text });
-            return;
-          }
-        }
-        await navigator.share({ title, text });
-        return;
-      } catch (e) {
-        if (e && e.name === 'AbortError') return;
-      }
-    }
-
-    // Fallback share sheet for browsers without native share API (WhatsApp + Email + Download PDF)
+    // Always show the 3-option share sheet (WhatsApp, Share via Email, Download PDF)
     const partyMatch = ((state.company && state.company.parties) || []).find(p => p && !p.isDeleted && ((t.partyId && p.id === t.partyId) || (t.partyName && String(p.name || '').trim().toLowerCase() === String(t.partyName || '').trim().toLowerCase())));
     const waPhone = formatWhatsAppPhone(t.partyPhone || (partyMatch && partyMatch.phone) || '');
-    const waUrl = waPhone ? `https://wa.me/${waPhone}?text=${encodeURIComponent(text)}` : `https://wa.me/?text=${encodeURIComponent(text)}`;
     const partyEmail = (t.partyEmail || (partyMatch && partyMatch.email) || '').trim();
 
     openSheet(`
       <div class="m-sheet-header"><h3>Share ${esc(renderType)}</h3><button type="button" class="m-act-icon" onclick="UbitMobile.closeSheet()">✕</button></div>
       <div class="m-card" style="margin:0;box-shadow:none;border:none;padding:0;">
-        <a class="m-menu-row" href="${waUrl}" target="_blank" rel="noopener" style="text-decoration:none;" onclick="UbitMobile.closeSheet()"><span class="m-menu-left">${waPhone ? 'WhatsApp (' + esc(waPhone) + ')' : 'WhatsApp'}</span><span>›</span></a>
+        <button type="button" class="m-menu-row" onclick="UbitMobile.closeSheet();UbitMobile.openWhatsAppShare(${JSON.stringify(waPhone).replace(/"/g, '&quot;')},${JSON.stringify(text).replace(/"/g, '&quot;')})"><span class="m-menu-left">${waPhone ? 'WhatsApp (' + esc(waPhone) + ')' : 'WhatsApp'}</span><span>›</span></button>
         <button type="button" class="m-menu-row" onclick="UbitMobile.closeSheet();UbitMobile.openGmailShare(${JSON.stringify(title).replace(/"/g, '&quot;')},${JSON.stringify(text).replace(/"/g, '&quot;')},${JSON.stringify(partyEmail).replace(/"/g, '&quot;')})"><span class="m-menu-left">Share via Email</span><span>›</span></button>
         <button type="button" class="m-menu-row" onclick="UbitMobile.closeSheet();UbitMobile.downloadTxnPdf('${esc(id)}','${esc(type)}','${esc(overrideDocType || '')}')"><span class="m-menu-left">Download PDF</span><span>›</span></button>
       </div>
@@ -7203,6 +7202,7 @@
     switchInvoicePreviewTemplate,
     printCurrentInvoicePreview,
     scaleMobileInvoicePreview,
+    openWhatsAppShare,
     openGmailShare,
     shareTxn,
     deleteTxn,
