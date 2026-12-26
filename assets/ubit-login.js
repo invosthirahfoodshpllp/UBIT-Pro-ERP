@@ -154,7 +154,8 @@
       const actualHex = (await sha256SaltedHex(inputPwd)).toLowerCase();
       return actualHex === expectedHex;
     }
-    return stored === String(inputPwd || '');
+    // Plaintext password comparison removed; only PBKDF2/SHA-256 hashes are accepted.
+    return false;
   }
 
   function getCachedMac() {
@@ -373,10 +374,9 @@
     const gh = getGithubConfig();
     let list = [];
 
-    if (gh.owner && gh.repo) {
+    if (gh.owner && gh.repo && gh.token) {
       try {
-        const hdrs = { Accept: 'application/vnd.github+json' };
-        if (gh.token) hdrs.Authorization = 'Bearer ' + gh.token;
+        const hdrs = { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + gh.token };
         const url = 'https://api.github.com/repos/' + encodeURIComponent(gh.owner) + '/' +
           encodeURIComponent(gh.repo) + '/contents/data/companies/index.json?ref=' +
           encodeURIComponent(gh.branch || 'main') + '&_t=' + Date.now();

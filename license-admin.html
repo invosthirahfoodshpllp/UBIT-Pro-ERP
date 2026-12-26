@@ -1522,6 +1522,15 @@
       return '';
     }
 
+    function escapeHtml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
     function renderUsersTable(usersList) {
       const tbody = document.getElementById('usersTableBody');
       tbody.innerHTML = '';
@@ -1561,16 +1570,16 @@
           <td class="py-3 px-4 font-bold text-[#10263c]">
             <div class="flex items-center gap-2.5">
               <div class="w-8 h-8 rounded-lg bg-[#10263c] text-white flex items-center justify-center text-xs font-bold">
-                ${(u.name || u.username).charAt(0).toUpperCase()}
+                ${escapeHtml((u.name || u.username || "?").charAt(0).toUpperCase())}
               </div>
               <div>
                 <div class="text-[#10263c] font-bold text-xs flex items-center gap-1.5 flex-wrap">
-                  <span>${u.username}</span>
+                  <span>${escapeHtml(u.username)}</span>
                   ${isSuper ? '<span class="text-[9px] bg-[#10263c] text-white px-1.5 py-0.5 rounded font-bold">ADMIN</span>' : ''}
                   ${u.isRestricted ? '<span class="text-[9px] bg-slate-200 text-[#10263c] border border-slate-400 px-1.5 py-0.5 rounded font-bold">RESTRICTED</span>' : ''}
                   ${isPendingTrial && !u.isRestricted && !expired ? '<span class="text-[9px] bg-amber-100 text-amber-800 border border-amber-300 px-1.5 py-0.5 rounded font-bold">7-DAY TRIAL</span>' : ''}
                 </div>
-                <div class="text-[10px] text-slate-500 font-mono">${u.name || u.role || 'Client'} · <span class="text-[#10263c] font-semibold">${companyLabel}</span></div>
+                <div class="text-[10px] text-slate-500 font-mono">${escapeHtml(u.name || u.role || 'Client')} · <span class="text-[#10263c] font-semibold">${escapeHtml(companyLabel)}</span></div>
               </div>
             </div>
           </td>
@@ -1585,12 +1594,12 @@
               <div class="space-y-1.5 min-w-[165px]">
                 <div class="flex items-center justify-between gap-2">
                   <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#10263c] cursor-pointer">
-                    <input type="checkbox" id="editDesktop_${u.id}" ${hasDesktop ? 'checked' : ''} class="w-3.5 h-3.5 accent-[#10263c] rounded" />
+                    <input type="checkbox" id="editDesktop_${escapeHtml(u.id)}" ${hasDesktop ? 'checked' : ''} class="w-3.5 h-3.5 accent-[#10263c] rounded" />
                     <span>Desktop</span>
                   </label>
                   <input
                     type="number"
-                    id="editDesktopLic_${u.id}"
+                    id="editDesktopLic_${escapeHtml(u.id)}"
                     min="1"
                     value="${desktopLicCount}"
                     title="Desktop License Count"
@@ -1599,12 +1608,12 @@
                 </div>
                 <div class="flex items-center justify-between gap-2">
                   <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#10263c] cursor-pointer">
-                    <input type="checkbox" id="editMobile_${u.id}" ${hasMobile ? 'checked' : ''} class="w-3.5 h-3.5 accent-[#10263c] rounded" />
+                    <input type="checkbox" id="editMobile_${escapeHtml(u.id)}" ${hasMobile ? 'checked' : ''} class="w-3.5 h-3.5 accent-[#10263c] rounded" />
                     <span>Mobile</span>
                   </label>
                   <input
                     type="number"
-                    id="editMobileLic_${u.id}"
+                    id="editMobileLic_${escapeHtml(u.id)}"
                     min="1"
                     value="${mobileLicCount}"
                     title="Mobile License Count"
@@ -1623,8 +1632,8 @@
               </span>
             ` : (desktopMacs.length > 0 || mobileMacs.length > 0) ? `
               <div class="space-y-1">
-                ${desktopMacs.map((m, idx) => `<div class="inline-flex items-center px-2 py-0.5 rounded bg-slate-100 border border-slate-300 text-[#10263c] font-mono font-bold text-[10px]">PC ${idx + 1}/${desktopLicCount}: ${m}</div>`).join('')}
-                ${mobileMacs.map((m, idx) => `<div class="inline-flex items-center px-2 py-0.5 rounded bg-slate-100 border border-slate-300 text-[#10263c] font-mono font-bold text-[10px]">Mobile ${idx + 1}/${mobileLicCount}: ${m}</div>`).join('')}
+                ${desktopMacs.map((m, idx) => `<div class="inline-flex items-center px-2 py-0.5 rounded bg-slate-100 border border-slate-300 text-[#10263c] font-mono font-bold text-[10px]">PC ${idx + 1}/${desktopLicCount}: ${escapeHtml(m)}</div>`).join('')}
+                ${mobileMacs.map((m, idx) => `<div class="inline-flex items-center px-2 py-0.5 rounded bg-slate-100 border border-slate-300 text-[#10263c] font-mono font-bold text-[10px]">Mobile ${idx + 1}/${mobileLicCount}: ${escapeHtml(m)}</div>`).join('')}
                 <div class="text-[10px] text-slate-500">Device-Bonded</div>
               </div>
             ` : `
@@ -1641,7 +1650,7 @@
             ` : `
               <button
                 type="button"
-                onclick="openMacHistoryModal('${u.id}')"
+                onclick="openMacHistoryModal('${escapeHtml(u.id)}')"
                 class="px-2.5 py-1 bg-[#f8fafc] hover:bg-slate-100 border border-slate-300 text-[#10263c] rounded-lg text-[11px] font-semibold transition-colors"
                 title="Click to inspect all MAC IDs used by this user"
               >
@@ -1663,7 +1672,7 @@
                 </span>
                 <div>
                   <button
-                    onclick="toggleUserRestriction('${u.id}', false)"
+                    onclick="toggleUserRestriction('${escapeHtml(u.id)}', false)"
                     class="px-2 py-0.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[10px] font-bold"
                   >
                     Enable Access
@@ -1677,7 +1686,7 @@
                 </span>
                 <div>
                   <button
-                    onclick="handleAuthenticateUser('${u.id}')"
+                    onclick="handleAuthenticateUser('${escapeHtml(u.id)}')"
                     class="px-2 py-0.5 bg-[#10263c] hover:bg-[#1e3a5f] text-white rounded text-[10px] font-bold"
                     title="Approve license and activate full access"
                   >
@@ -1692,7 +1701,7 @@
                 </span>
                 <div>
                   <button
-                    onclick="toggleUserRestriction('${u.id}', true)"
+                    onclick="toggleUserRestriction('${escapeHtml(u.id)}', true)"
                     class="text-[10px] text-rose-600 hover:underline font-semibold"
                     title="Restrict this user from using the software"
                   >
@@ -1824,11 +1833,11 @@
           }`;
           div.innerHTML = `
             <div class="flex items-center gap-2">
-              <span class="font-mono font-bold text-[#10263c]">${item.platform === 'mobile' ? 'MOBILE' : 'PC'}: ${item.macId || 'Unknown'}</span>
+              <span class="font-mono font-bold text-[#10263c]">${item.platform === 'mobile' ? 'MOBILE' : 'PC'}: ${escapeHtml(item.macId || 'Unknown')}</span>
               ${isBonded ? '<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">Bonded</span>' : '<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold">History</span>'}
             </div>
             <div class="text-[10px] text-slate-500 font-mono">
-              ${item.lastLogin || item.loginTime || 'Session'}
+              ${escapeHtml(item.lastLogin || item.loginTime || 'Session')}
             </div>
           `;
           listContainer.appendChild(div);
@@ -1838,7 +1847,7 @@
       const controls = document.getElementById('macModalRestrictionControls');
       controls.innerHTML = `
         <button
-          onclick="toggleUserRestriction('${u.id}', ${!u.isRestricted}); closeMacHistoryModal();"
+          onclick="toggleUserRestriction('${escapeHtml(u.id)}', ${!u.isRestricted}); closeMacHistoryModal();"
           class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${
             u.isRestricted ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-rose-600 hover:bg-rose-700 text-white'
           }"

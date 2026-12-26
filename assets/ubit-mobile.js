@@ -1531,7 +1531,7 @@
             <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
               <div>
                 <div class="m-metric-lbl">Sale Price</div>
-                <div class="m-metric-val">${fmtMoney(it.salePrice || 0)}</div>
+                <div class="m-metric-val">${esc(fmtMoney(it.salePrice || 0))}</div>
               </div>
               <div>
                 <div class="m-metric-lbl">Purchase Price</div>
@@ -2277,8 +2277,8 @@
               <input type="number" step="0.01" id="mTxnRowFinal_${idx}" class="m-web-input" value="${finalPrice || ''}" oninput="UbitMobile.onTxnRowFinalPrice(${idx}, this.value)" placeholder="0.00" />
             </div>
             <div id="mTxnRowMeta_${idx}" style="text-align:right;padding-top:14px;">
-              <div style="font-size:10px;color:#64748b;">Taxable: ${fmtMoney(r.taxableAmount)} • GST: ${fmtMoney(taxVal)}</div>
-              <div style="font-size:13px;font-weight:800;color:#0f172a;">Total: ${fmtMoney(r.total)}</div>
+              <div style="font-size:10px;color:#64748b;">Taxable: ${esc(fmtMoney(r.taxableAmount))} • GST: ${esc(fmtMoney(taxVal))}</div>
+              <div style="font-size:13px;font-weight:800;color:#0f172a;">Total: ${esc(fmtMoney(r.total))}</div>
             </div>
           </div>
         </div>
@@ -2914,7 +2914,7 @@
     el.innerHTML = items.length ? `<div class="m-picker-list">${items.map(it => `
       <button type="button" class="m-picker-opt" onclick="UbitMobile.posQuickAddItem('${esc(it.id)}')">
         <span><strong>${esc(it.name)}</strong> <span style="font-size:10px;color:#64748b;">(Stk: ${toNum(it.stock ?? 0)})</span></span>
-        <span style="font-weight:800;">+ ${fmtMoney(it.salePrice || 0)}</span>
+        <span style="font-weight:800;">+ ${esc(fmtMoney(it.salePrice || 0))}</span>
       </button>
     `).join('')}</div>` : '';
   }
@@ -3045,7 +3045,7 @@
       if (fEl && document.activeElement !== fEl) fEl.value = finalPrice || '';
       const mEl = document.getElementById(`mTxnRowMeta_${idx}`);
       if (mEl) {
-        mEl.innerHTML = `<div style="font-size:10px;color:#64748b;">Taxable: ${fmtMoney(r.taxableAmount)} • GST: ${fmtMoney(taxVal)}</div><div style="font-size:13px;font-weight:800;color:#0f172a;">Total: ${fmtMoney(r.total)}</div>`;
+        mEl.innerHTML = `<div style="font-size:10px;color:#64748b;">Taxable: ${esc(fmtMoney(r.taxableAmount))} • GST: ${esc(fmtMoney(taxVal))}</div><div style="font-size:13px;font-weight:800;color:#0f172a;">Total: ${esc(fmtMoney(r.total))}</div>`;
       }
     }
     updateTxnSummaryDom();
@@ -3063,7 +3063,7 @@
     const taxVal = toNum(r.cgst) + toNum(r.sgst) + toNum(r.igst);
     const mEl = document.getElementById(`mTxnRowMeta_${idx}`);
     if (mEl) {
-      mEl.innerHTML = `<div style="font-size:10px;color:#64748b;">Taxable: ${fmtMoney(r.taxableAmount)} • GST: ${fmtMoney(taxVal)}</div><div style="font-size:13px;font-weight:800;color:#0f172a;">Total: ${fmtMoney(r.total)}</div>`;
+      mEl.innerHTML = `<div style="font-size:10px;color:#64748b;">Taxable: ${esc(fmtMoney(r.taxableAmount))} • GST: ${esc(fmtMoney(taxVal))}</div><div style="font-size:13px;font-weight:800;color:#0f172a;">Total: ${esc(fmtMoney(r.total))}</div>`;
     }
     updateTxnSummaryDom();
   }
@@ -5891,7 +5891,7 @@
           <span style="font-size:10.5px;font-weight:700;color:${isInactive ? '#dc2626' : '#059669'};">${isInactive ? 'INACTIVE' : 'ACTIVE'}</span>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;border-top:1px solid #e2e8f0;padding-top:10px;">
-          <div><div class="m-metric-lbl">Sale Price</div><div class="m-metric-val">${fmtMoney(it.salePrice || 0)}</div></div>
+          <div><div class="m-metric-lbl">Sale Price</div><div class="m-metric-val">${esc(fmtMoney(it.salePrice || 0))}</div></div>
           <div><div class="m-metric-lbl">Purchase Price</div><div class="m-metric-val">${fmtMoney(it.purchasePrice || 0)}</div></div>
           <div><div class="m-metric-lbl">GST %</div><div class="m-metric-val">${Number(it.gstRate || 0)}%</div></div>
           <div><div class="m-metric-lbl">In Stock</div><div class="m-metric-val green">${stock.toFixed(1)}</div></div>
@@ -6775,7 +6775,7 @@
     shareItem: (id) => {
       const it = ((state.company && state.company.items) || []).find(x => x.id === id);
       if (!it) return;
-      const txt = `${it.name} - Sale: ${fmtMoney(it.salePrice || 0)} - Stock: ${it.stock || 0}`;
+      const txt = `${it.name} - Sale: ${esc(fmtMoney(it.salePrice || 0))} - Stock: ${it.stock || 0}`;
       if (navigator.share) navigator.share({ title: it.name, text: txt }).catch(() => {});
       else if (navigator.clipboard) { navigator.clipboard.writeText(txt); showToast('Item copied'); }
     },
