@@ -388,7 +388,8 @@
     if (gh.owner && gh.repo && gh.token) {
       try {
         const hdrs = { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + gh.token };
-        const apiUrl = `https://api.github.com/repos/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}/contents/${cleanPath}?ref=${encodeURIComponent(gh.branch)}&_t=${Date.now()}`;
+        const [cpBase, cpQuery] = cleanPath.split('?');
+        const apiUrl = `https://api.github.com/repos/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}/contents/${cpBase}?ref=${encodeURIComponent(gh.branch)}&_t=${Date.now()}`;
         const r = await fetch(apiUrl, { headers: hdrs, cache: 'no-store' });
         if (r.ok) {
           const j = await r.json();
