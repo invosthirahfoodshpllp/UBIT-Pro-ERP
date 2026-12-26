@@ -2038,3 +2038,10 @@ body.m-modal-open .m-content {
 .m-inv-engine-host .text-base { font-size: 16px; }
 .m-inv-engine-host .tracking-wide { letter-spacing: 0.025em; }
 .m-inv-engine-host .tracking-wider { letter-spacing: 0.05em; }
+
+/* Prevent subtle mobile dashboard horizontal overflow */
+.m-main, .m-main > *, .m-card, .m-kpi-grid, .m-chart-card {
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: hidden;
+}

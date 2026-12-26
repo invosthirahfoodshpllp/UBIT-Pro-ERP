@@ -385,10 +385,9 @@
       return await fetchJsonNoStore(`./${cleanPath}`);
     }
     const gh = getGithubSyncConfig();
-    if (gh.owner && gh.repo) {
+    if (gh.owner && gh.repo && gh.token) {
       try {
-        const hdrs = { Accept: 'application/vnd.github+json' };
-        if (gh.token) hdrs.Authorization = 'Bearer ' + gh.token;
+        const hdrs = { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + gh.token };
         const apiUrl = `https://api.github.com/repos/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}/contents/${cleanPath}?ref=${encodeURIComponent(gh.branch)}&_t=${Date.now()}`;
         const r = await fetch(apiUrl, { headers: hdrs, cache: 'no-store' });
         if (r.ok) {
