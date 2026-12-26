@@ -1787,8 +1787,9 @@
 
     if (!isBT) {
       rows.push(`<button type="button" class="m-menu-row" onclick="UbitMobile.closeSheet();UbitMobile.editTxn('${esc(id)}','${esc(type)}')"><span class="m-menu-left">View / Edit</span><span>›</span></button>`);
-      rows.push(`<button type="button" class="m-menu-row" onclick="UbitMobile.closeSheet();UbitMobile.printTxn('${esc(id)}','${esc(type)}')"><span class="m-menu-left">Preview / Print</span><span>›</span></button>`);
-      rows.push(`<button type="button" class="m-menu-row" onclick="UbitMobile.closeSheet();UbitMobile.shareTxn('${esc(id)}','${esc(type)}')"><span class="m-menu-left">Share PDF</span><span>›</span></button>`);
+      rows.push(`<button type="button" class="m-menu-row" onclick="UbitMobile.closeSheet();UbitMobile.previewTxn('${esc(id)}','${esc(type)}')"><span class="m-menu-left">Preview</span><span>›</span></button>`);
+      rows.push(`<button type="button" class="m-menu-row" onclick="UbitMobile.closeSheet();UbitMobile.printTxn('${esc(id)}','${esc(type)}')"><span class="m-menu-left">Print</span><span>›</span></button>`);
+      rows.push(`<button type="button" class="m-menu-row" onclick="UbitMobile.closeSheet();UbitMobile.shareTxn('${esc(id)}','${esc(type)}')"><span class="m-menu-left">Share</span><span>›</span></button>`);
       if (isSale) {
         rows.push(`<button type="button" class="m-menu-row" onclick="UbitMobile.closeSheet();UbitMobile.openTxnForm('Payment-In','${esc(partyId)}')"><span class="m-menu-left">Receive Payment</span><span>›</span></button>`);
         rows.push(`<button type="button" class="m-menu-row" onclick="UbitMobile.closeSheet();UbitMobile.convertTxnToReturn('${esc(id)}','${esc(type)}')"><span class="m-menu-left">Convert to Return</span><span>›</span></button>`);
@@ -3384,7 +3385,7 @@
     closeFullModal();
     showToast(`${txnType} ${docNo} ${existingRec ? 'updated' : 'saved'} & synced`);
     if (!existingRec && rec && rec.id) {
-      setTimeout(() => { try { printTxn(rec.id, txnType); } catch (_e) { console.error('[UBIT Mobile Preview]', _e); } }, 120);
+      setTimeout(() => { try { previewTxn(rec.id, txnType); } catch (_e) { console.error('[UBIT Mobile Preview]', _e); } }, 120);
     }
   }
 
@@ -3846,7 +3847,7 @@
   }
 
   function switchInvoicePreviewTemplate(id, type, _tplId, overrideDocType) {
-    printTxn(id, type, undefined, overrideDocType || undefined);
+    previewTxn(id, type, overrideDocType || undefined);
   }
 
   function printCurrentInvoicePreview() {
@@ -3878,7 +3879,7 @@
     return s;
   }
 
-  function printTxn(id, type, _ignoredOverrideTplId, overrideDocType) {
+  function previewTxn(id, type, overrideDocType) {
     const allTxns = getAllTransactions();
     const nt = _normMobTxnType(type);
     const t = allTxns.find(x => x.id === id && (x._type === type || _normMobTxnType(x._type) === nt))
@@ -3925,31 +3926,66 @@
         </div>
       </div>
       <div class="m-pdf-actions-bar no-print">
-        <button type="button" class="m-web-btn-save" style="flex:1;" onclick="UbitMobile.printTxn('${esc(t.id)}','${esc(type)}','','${esc(overrideDocType || '')}')">Retry Preview</button>
+        <button type="button" class="m-web-btn-save" style="flex:1;" onclick="UbitMobile.previewTxn('${esc(t.id)}','${esc(type)}','${esc(overrideDocType || '')}')">Retry Preview</button>
       </div>
     `);
     setTimeout(() => {
-      if (typeof window.__ubitRenderInvoiceDesign === 'function') printTxn(id, type, undefined, overrideDocType);
+      if (typeof window.__ubitRenderInvoiceDesign === 'function') previewTxn(id, type, overrideDocType);
     }, 350);
   }
 
-  function openGmailShare(subject, body) {
+  function printTxn(id, type, _ignoredOverrideTplId, overrideDocType) {
+    // Open native Android/OS print preview & printer selector directly (do NOT open in-app preview modal)
+    const allTxns = getAllTransactions();
+    const nt = _normMobTxnType(type);
+    const t = allTxns.find(x => x.id === id && (x._type === type || _normMobTxnType(x._type) === nt))
+      || allTxns.find(x => x.id === id);
+    if (!t) return;
+    const c = state.company || {};
+    const renderType = overrideDocType || type;
+
+    if (window.UbitMobileInvoice && typeof window.UbitMobileInvoice.renderInvoiceHtml === 'function' && typeof window.UbitMobileInvoice.printInvoiceHtml === 'function' && typeof window.__ubitRenderInvoiceDesign === 'function') {
+      const rendered = window.UbitMobileInvoice.renderInvoiceHtml(t, renderType, c);
+      _lastInvoicePreview = rendered;
+      window.UbitMobileInvoice.printInvoiceHtml(
+        rendered.html,
+        rendered.docTitle,
+        rendered.paperSize,
+        rendered.orientation,
+        rendered.paperWidthPx
+      );
+      return;
+    }
+
+    if (window.AndroidBridge && typeof window.AndroidBridge.printPage === 'function') {
+      window.AndroidBridge.printPage();
+      return;
+    }
+    window.print();
+  }
+
+  function openGmailShare(subject, body, toEmail) {
     const subj = encodeURIComponent(subject || '');
     const msg = encodeURIComponent(body || '');
+    const emailTo = encodeURIComponent(String(toEmail || '').trim());
     const isAndroid = /Android/i.test(navigator.userAgent || '');
     if (window.AndroidBridge && typeof window.AndroidBridge.shareEmail === 'function') {
       try { window.AndroidBridge.shareEmail(subject || '', body || ''); return; } catch (e) {}
     }
     if (isAndroid) {
-      const gmailIntent = `intent://compose?subject=${subj}&body=${msg}#Intent;scheme=mailto;package=com.google.android.gm;S.browser_fallback_url=${encodeURIComponent(`mailto:?subject=${subj}&body=${msg}`)};end`;
+      const mailtoFallback = `mailto:${emailTo}?subject=${subj}&body=${msg}`;
+      const gmailIntent = `intent://compose?to=${emailTo}&subject=${subj}&body=${msg}#Intent;scheme=mailto;package=com.google.android.gm;S.browser_fallback_url=${encodeURIComponent(mailtoFallback)};end`;
       window.location.href = gmailIntent;
       return;
     }
-    window.location.href = `mailto:?subject=${subj}&body=${msg}`;
+    window.location.href = `mailto:${emailTo}?subject=${subj}&body=${msg}`;
   }
 
   async function shareTxn(id, type, overrideDocType) {
-    const t = getAllTransactions().find(x => x.id === id && x._type === type);
+    const allTxns = getAllTransactions();
+    const nt = _normMobTxnType(type);
+    const t = allTxns.find(x => x.id === id && (x._type === type || _normMobTxnType(x._type) === nt))
+      || allTxns.find(x => x.id === id);
     if (!t) return;
     const renderType = overrideDocType || type;
     const docNo = String(t.invoiceNo || t.billNo || t.orderNo || t.quotationNo || t.challanNo || t.receiptNo || t.voucherNo || t.noteNo || t.invoiceNumber || t.number || t.id || 'DOC');
@@ -3957,15 +3993,49 @@
     const amt = fmtMoney(t.grandTotal ?? t.totalAmount ?? t.amount ?? 0);
     const text = `${renderType} #${docNo} - ${t.partyName || ''} - ${amt}`;
 
+    // Try native Android share sheet (shows ALL installed apps) first
+    let pdf = null;
+    try {
+      if (window.UbitMobileInvoice && typeof window.UbitMobileInvoice.renderInvoiceHtml === 'function' && typeof window.UbitMobileInvoice.generateInvoicePdf === 'function' && typeof window.__ubitRenderInvoiceDesign === 'function') {
+        const rendered = window.UbitMobileInvoice.renderInvoiceHtml(t, renderType, state.company || {});
+        pdf = await window.UbitMobileInvoice.generateInvoicePdf(rendered, renderType);
+      }
+    } catch (e) {}
+
+    if (pdf && pdf.base64 && window.AndroidBridge && typeof window.AndroidBridge.sharePdf === 'function') {
+      try {
+        window.AndroidBridge.sharePdf(pdf.base64, pdf.filename, title, text);
+        return;
+      } catch (e) {}
+    }
+
+    if (typeof navigator.share === 'function') {
+      try {
+        if (pdf && pdf.bytes) {
+          const pdfFile = new File([pdf.bytes], pdf.filename || `${renderType}_${docNo}.pdf`, { type: 'application/pdf' });
+          if (!navigator.canShare || navigator.canShare({ files: [pdfFile] })) {
+            await navigator.share({ files: [pdfFile], title, text });
+            return;
+          }
+        }
+        await navigator.share({ title, text });
+        return;
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+      }
+    }
+
+    // Fallback share sheet for browsers without native share API (WhatsApp + Email + Download PDF)
     const partyMatch = ((state.company && state.company.parties) || []).find(p => p && !p.isDeleted && ((t.partyId && p.id === t.partyId) || (t.partyName && String(p.name || '').trim().toLowerCase() === String(t.partyName || '').trim().toLowerCase())));
     const waPhone = formatWhatsAppPhone(t.partyPhone || (partyMatch && partyMatch.phone) || '');
-    const waUrl = `https://wa.me/${waPhone}?text=${encodeURIComponent(text)}`;
+    const waUrl = waPhone ? `https://wa.me/${waPhone}?text=${encodeURIComponent(text)}` : `https://wa.me/?text=${encodeURIComponent(text)}`;
+    const partyEmail = (t.partyEmail || (partyMatch && partyMatch.email) || '').trim();
 
     openSheet(`
       <div class="m-sheet-header"><h3>Share ${esc(renderType)}</h3><button type="button" class="m-act-icon" onclick="UbitMobile.closeSheet()">✕</button></div>
       <div class="m-card" style="margin:0;box-shadow:none;border:none;padding:0;">
         <a class="m-menu-row" href="${waUrl}" target="_blank" rel="noopener" style="text-decoration:none;" onclick="UbitMobile.closeSheet()"><span class="m-menu-left">${waPhone ? 'WhatsApp (' + esc(waPhone) + ')' : 'WhatsApp'}</span><span>›</span></a>
-        <button type="button" class="m-menu-row" onclick="UbitMobile.closeSheet();UbitMobile.openGmailShare(${JSON.stringify(title).replace(/"/g, '&quot;')},${JSON.stringify(text).replace(/"/g, '&quot;')})"><span class="m-menu-left">Share via Email</span><span>›</span></button>
+        <button type="button" class="m-menu-row" onclick="UbitMobile.closeSheet();UbitMobile.openGmailShare(${JSON.stringify(title).replace(/"/g, '&quot;')},${JSON.stringify(text).replace(/"/g, '&quot;')},${JSON.stringify(partyEmail).replace(/"/g, '&quot;')})"><span class="m-menu-left">Share via Email</span><span>›</span></button>
         <button type="button" class="m-menu-row" onclick="UbitMobile.closeSheet();UbitMobile.downloadTxnPdf('${esc(id)}','${esc(type)}','${esc(overrideDocType || '')}')"><span class="m-menu-left">Download PDF</span><span>›</span></button>
       </div>
     `);
@@ -5628,8 +5698,14 @@
       return;
     }
     const html = window.__ubitBuildGodownTransferHtml(t, c);
-    if (typeof window.__ubitOpenCustomPrintModal === 'function') {
-      window.__ubitOpenCustomPrintModal('Godown Transfer Challan', html, t.challanNo || t.transferNo || '');
+    if (window.UbitMobileInvoice && typeof window.UbitMobileInvoice.printInvoiceHtml === 'function') {
+      window.UbitMobileInvoice.printInvoiceHtml(html, 'Godown Transfer Challan');
+      return;
+    }
+    if (window.AndroidBridge && typeof window.AndroidBridge.printPage === 'function') {
+      window.AndroidBridge.printPage();
+    } else {
+      window.print();
     }
   }
 
@@ -5658,8 +5734,14 @@
       return;
     }
     const html = window.__ubitBuildManufactureReceiptHtml(m, c);
-    if (typeof window.__ubitOpenCustomPrintModal === 'function') {
-      window.__ubitOpenCustomPrintModal('Manufacture Receipt', html, m.entryNo || '');
+    if (window.UbitMobileInvoice && typeof window.UbitMobileInvoice.printInvoiceHtml === 'function') {
+      window.UbitMobileInvoice.printInvoiceHtml(html, 'Manufacture Receipt');
+      return;
+    }
+    if (window.AndroidBridge && typeof window.AndroidBridge.printPage === 'function') {
+      window.AndroidBridge.printPage();
+    } else {
+      window.print();
     }
   }
 
@@ -5693,7 +5775,7 @@
   }
 
   function previewTxnAsChallan(id, type) {
-    printTxn(id, type, undefined, 'Delivery Challan');
+    previewTxn(id, type, 'Delivery Challan');
   }
 
   async function duplicateTxn(id, type) {
@@ -6779,6 +6861,7 @@
       if (navigator.share) navigator.share({ title: it.name, text: txt }).catch(() => {});
       else if (navigator.clipboard) { navigator.clipboard.writeText(txt); showToast('Item copied'); }
     },
+    previewTxn,
     printTxn,
     switchInvoicePreviewTemplate,
     printCurrentInvoicePreview,

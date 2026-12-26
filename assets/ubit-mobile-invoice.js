@@ -542,6 +542,13 @@
     const printCss = getSharedInvoicePrintCss(paperSize, orientation, paperWidthPx);
     const fullDoc = `<!doctype html><html><head><meta charset="utf-8"><title>${escHtml(docTitle || "Invoice")}</title><style>${printCss}</style></head><body><div class="print-root"><div class="print-sheet">${invoiceHtml}</div></div></body></html>`;
 
+    if (window.AndroidBridge && typeof window.AndroidBridge.printPage === "function") {
+      try {
+        window.AndroidBridge.printPage();
+        return;
+      } catch (e) {}
+    }
+
     let iframe = document.getElementById("ubitMobilePrintFrame");
     if (iframe) iframe.remove();
     iframe = document.createElement("iframe");
