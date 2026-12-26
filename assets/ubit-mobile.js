@@ -3384,7 +3384,7 @@
     closeFullModal();
     showToast(`${txnType} ${docNo} ${existingRec ? 'updated' : 'saved'} & synced`);
     if (!existingRec && rec && rec.id) {
-      setTimeout(() => { try { printTxn(rec.id, txnType); } catch (_e) {} }, 60);
+      setTimeout(() => { try { printTxn(rec.id, txnType); } catch (_e) { console.error('[UBIT Mobile Preview]', _e); } }, 120);
     }
   }
 
@@ -3867,8 +3867,22 @@
     }
   }
 
+  function _normMobTxnType(v) {
+    const s = String(v || '').trim().toLowerCase();
+    if (s === 'sale invoice' || s === 'tax invoice' || s === 'sale' || s === 'mobile pos') return 'sale';
+    if (s === 'estimate / quotation' || s === 'estimate/quotation' || s === 'estimate' || s === 'quotation') return 'estimate';
+    if (s === 'proforma invoice' || s === 'proforma') return 'proforma';
+    if (s === 'credit note' || s === 'sale return') return 'credit note';
+    if (s === 'debit note' || s === 'purchase return') return 'debit note';
+    if (s === 'expense' || s === 'expenses') return 'expenses';
+    return s;
+  }
+
   function printTxn(id, type, _ignoredOverrideTplId, overrideDocType) {
-    const t = getAllTransactions().find(x => x.id === id && x._type === type);
+    const allTxns = getAllTransactions();
+    const nt = _normMobTxnType(type);
+    const t = allTxns.find(x => x.id === id && (x._type === type || _normMobTxnType(x._type) === nt))
+      || allTxns.find(x => x.id === id);
     if (!t) return;
     const c = state.company || {};
     const renderType = overrideDocType || type;
@@ -4136,7 +4150,57 @@
       const items = (c.items || []).filter(i => i && !i.isDeleted && (reportName !== 'Low Stock Summary' || Number(i.stock || 0) <= Number(i.minStock || 10)) && matchQ(`${i.name || ''} ${i.code || ''} ${i.category || ''} ${i.hsn || ''}`));
       rows = items.map(i => ({ Date: '-', Type: 'Item', Ref: i.code || i.hsn || '-', Party: i.name || '', Amount: Number(i.stock || 0) * Number(i.purchasePrice || 0), Extra: `Stock: ${Number(i.stock || 0)}` }));
       bodyHtml = items.map(i => `<div class="m-txn-card"><b>${esc(i.name)}</b><div style="font-size:12px;color:#667085;">Stock: ${Number(i.stock || 0)} • Value: ${fmtMoney(Number(i.stock || 0) * Number(i.purchasePrice || 0))}</div></div>`).join('') || '<div class="m-card">No records.</div>';
-    } else if (reportName === 'Profit & Loss' || reportName === 'Profit & Loss (P&L)' || reportName === 'Balance Sheet') {
+    } else if (reportName === 'Day Book') {
+      const dayList = txns.filter(t => matchQ(`${t.partyName || ''} ${t._type || ''} ${t.invoiceNo || t.invoiceNumber || t.billNo || t.receiptNo || t.voucherNo || t.number || t.id || ''}`));
+      let dayIn = 0, dayOut = 0;
+      dayList.forEach(t => {
+        const a = toNum(t.grandTotal ?? t.totalAmount ?? t.amount ?? 0);
+        const tp = String(t._type || '').toLowerCase();
+        if (tp === 'sale' || tp === 'sale invoice' || tp === 'payment-in' || tp === 'debit note') dayIn += a;
+        else if (tp === 'purchase' || tp === 'payment-out' || tp === 'expenses' || tp === 'credit note') dayOut += a;
+      });
+      rows = dayList.map(t => ({ Date: fmtDate(t.date), Type: t._type, Ref: t.invoiceNo || t.invoiceNumber || t.billNo || t.receiptNo || t.voucherNo || t.number || t.id || '-', Party: t.partyName || 'Walk-in', Amount: toNum(t.grandTotal ?? t.totalAmount ?? t.amount ?? 0), Extra: t.paymentMode || '' }));
+      bodyHtml = `<div class="m-card" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><span>Entries: <b>${dayList.length}</b></span><span style="color:#039855;font-weight:700;">In: ${fmtMoney(dayIn)}</span><span style="color:#d92d20;font-weight:700;">Out: ${fmtMoney(dayOut)}</span></div>` + (dayList.map(t => `<div class="m-txn-card" style="cursor:pointer;" onclick="UbitMobile.editTxn('${esc(t.id)}','${esc(t._type)}')"><div class="m-txn-top"><b>${esc(t.partyName || 'Walk-in')}</b><b>${fmtMoney(t.grandTotal ?? t.totalAmount ?? t.amount ?? 0)}</b></div><div style="font-size:11px;color:#667085;"><span style="color:${getTxnTitleColor(t._type)};font-weight:700;">${esc(t._type.toUpperCase())}</span> • #${esc(t.invoiceNo || t.invoiceNumber || t.billNo || t.receiptNo || t.voucherNo || t.number || t.id)} • ${fmtDate(t.date)}</div></div>`).join('') || '<div class="m-card">No Day Book entries in this period.</div>');
+    } else if (reportName === 'Balance Sheet') {
+      const cashBal = toNum(c.cashBalance ?? (c.meta && c.meta.cashInHand) ?? 0);
+      const bankBal = (Array.isArray(c.bankAccounts) ? c.bankAccounts : []).filter(b => b && !b.isDeleted).reduce((s, b) => s + toNum(b.currentBalance ?? b.balance ?? b.openingBalance ?? 0), 0);
+      const stockVal = (Array.isArray(c.items) ? c.items : []).filter(i => i && !i.isDeleted).reduce((s, i) => s + (Math.max(0, toNum(i.stock)) * toNum(i.purchasePrice || i.salePrice || 0)), 0);
+      let receivables = 0, payables = 0;
+      (Array.isArray(c.parties) ? c.parties : []).filter(p => p && !p.isDeleted).forEach(p => {
+        const b = getPartyBalance(p);
+        if (b > 0.005) receivables += b;
+        else if (b < -0.005) payables += Math.abs(b);
+      });
+      const loans = (Array.isArray(c.loanAccounts) ? c.loanAccounts : []).filter(l => l && !l.isDeleted).reduce((s, l) => s + toNum(l.currentBalance ?? l.balance ?? l.principalAmount ?? 0), 0);
+      const totalAssets = cashBal + bankBal + stockVal + receivables;
+      const totalLiab = payables + loans;
+      const capitalEquity = totalAssets - totalLiab;
+      const bsAssets = [
+        { label: 'Cash In-Hand', val: cashBal },
+        { label: 'Bank Balances', val: bankBal },
+        { label: 'Stock In-Hand Value', val: stockVal },
+        { label: 'Accounts Receivable (Debtors)', val: receivables }
+      ].filter(r => matchQ(r.label));
+      const bsLiab = [
+        { label: 'Accounts Payable (Creditors)', val: payables },
+        { label: 'Loans & Borrowings', val: loans },
+        { label: 'Capital / Net Worth', val: capitalEquity, color: capitalEquity >= 0 ? '#039855' : '#d92d20' }
+      ].filter(r => matchQ(r.label));
+      rows = [
+        ...bsAssets.map(r => ({ Date: state.reportFilterPreset, Type: 'Asset', Ref: '-', Party: r.label, Amount: r.val, Extra: '' })),
+        ...bsLiab.map(r => ({ Date: state.reportFilterPreset, Type: 'Liability/Equity', Ref: '-', Party: r.label, Amount: r.val, Extra: '' }))
+      ];
+      bodyHtml = `
+        <div class="m-card" style="margin-bottom:10px;">
+          <div style="font-size:11px;font-weight:800;text-transform:uppercase;color:#10263c;padding-bottom:6px;border-bottom:1px solid #e2e8f0;display:flex;justify-content:space-between;"><span>Assets</span><span>${fmtMoney(totalAssets)}</span></div>
+          ${bsAssets.map(r => `<div class="m-menu-row"><span>${esc(r.label)}</span><b>${fmtMoney(r.val)}</b></div>`).join('')}
+        </div>
+        <div class="m-card">
+          <div style="font-size:11px;font-weight:800;text-transform:uppercase;color:#10263c;padding-bottom:6px;border-bottom:1px solid #e2e8f0;display:flex;justify-content:space-between;"><span>Liabilities &amp; Equity</span><span>${fmtMoney(totalAssets)}</span></div>
+          ${bsLiab.map(r => `<div class="m-menu-row"><span>${esc(r.label)}</span><b style="${r.color ? 'color:' + r.color : ''}">${fmtMoney(r.val)}</b></div>`).join('')}
+        </div>
+      `;
+    } else if (reportName === 'Profit & Loss' || reportName === 'Profit & Loss (P&L)') {
       const sales = salesFiltered.reduce((s, x) => s + toNum(x.grandTotal ?? x.totalAmount ?? x.amount ?? 0), 0);
       const pur = purFiltered.reduce((s, x) => s + toNum(x.grandTotal ?? x.totalAmount ?? x.amount ?? 0), 0);
       const exp = expFiltered.reduce((s, x) => s + toNum(x.grandTotal ?? x.totalAmount ?? x.amount ?? 0), 0);
@@ -4215,7 +4279,33 @@
       const totBal = agList.reduce((s, a) => s + a.tot, 0);
       rows = agList.map(a => ({ Date: state.reportFilterPreset, Type: isSaleAging ? 'Sale Aging' : 'Purchase Aging', Ref: `0-30:${a.b30.toFixed(0)} | 31+:${(a.b60+a.b90+a.b90p).toFixed(0)}`, Party: a.name, Amount: Number(a.tot.toFixed(2)), Extra: `90+:${a.b90p.toFixed(0)}` }));
       bodyHtml = `<div class="m-card" style="display:flex;justify-content:space-between;align-items:center;"><span>Total Outstanding (${agList.length})</span><b style="color:${isSaleAging ? '#039855' : '#d92d20'};">${fmtMoney(totBal)}</b></div>` + (agList.map(a => `<div class="m-txn-card"><div class="m-txn-top"><b>${esc(a.name)}</b><b>${fmtMoney(a.tot)}</b></div><div style="font-size:11px;color:#667085;">0-30d: ${fmtMoney(a.b30)} • 31-60d: ${fmtMoney(a.b60)} • 61-90d: ${fmtMoney(a.b90)} • 90+d: ${fmtMoney(a.b90p)}</div></div>`).join('') || `<div class="m-card">No outstanding ${isSaleAging ? 'sales invoices' : 'purchases'} in this period.</div>`);
-    } else if (reportName === 'GSTR-1' || reportName === 'Sale Summary By HSN' || reportName === 'TCS Receivable') {
+    } else if (reportName === 'Sale Summary By HSN') {
+      const hsnMap = new Map();
+      const salesOnly = txns.filter(t => t._type === 'Sale' || t._type === 'Sale Invoice');
+      salesOnly.forEach(t => {
+        const items = Array.isArray(t.items) ? t.items : [];
+        items.forEach(it => {
+          if (!it) return;
+          const hsn = String(it.hsn || it.hsnCode || it.sac || 'N/A').trim() || 'N/A';
+          const qty = toNum(it.qty ?? it.quantity ?? 0);
+          const rate = toNum(it.price ?? it.rate ?? 0);
+          const taxPct = toNum(it.gstRate ?? it.taxRate ?? it.gst ?? 0);
+          const taxable = toNum(it.taxableValue ?? (qty * rate));
+          const taxAmt = toNum(it.gstAmount ?? it.taxAmount ?? ((taxable * taxPct) / 100));
+          const tot = toNum(it.total ?? it.amount ?? (taxable + taxAmt));
+          if (!hsnMap.has(hsn)) hsnMap.set(hsn, { hsn, qty: 0, taxable: 0, tax: 0, total: 0 });
+          const g = hsnMap.get(hsn);
+          g.qty += qty; g.taxable += taxable; g.tax += taxAmt; g.total += tot;
+        });
+      });
+      const hsnList = Array.from(hsnMap.values()).filter(g => matchQ(g.hsn)).sort((a, b) => a.hsn.localeCompare(b.hsn));
+      const hsnGrand = hsnList.reduce((s, g) => s + g.total, 0);
+      const hsnTax = hsnList.reduce((s, g) => s + g.tax, 0);
+      rows = hsnList.map(g => ({ Date: state.reportFilterPreset, Type: 'HSN', Ref: g.hsn, Party: `Qty: ${g.qty}`, Amount: g.total, Extra: `Tax: ${g.tax.toFixed(2)}` }));
+      bodyHtml = `<div class="m-card" style="display:flex;justify-content:space-between;align-items:center;"><span>HSN Codes (${hsnList.length})</span><b style="color:${getTxnTitleColor('Sale')};">${fmtMoney(hsnGrand)}</b></div>`
+        + (hsnList.map(g => `<div class="m-txn-card"><div class="m-txn-top"><b>HSN: ${esc(g.hsn)}</b><b>${fmtMoney(g.total)}</b></div><div style="font-size:11px;color:#667085;">Qty: ${g.qty} • Taxable: ${fmtMoney(g.taxable)} • GST: ${fmtMoney(g.tax)}</div></div>`).join('') || '<div class="m-card">No HSN data in this period.</div>')
+        + (hsnList.length ? `<div class="m-card" style="display:flex;justify-content:space-between;font-size:12px;"><span>Total GST</span><b>${fmtMoney(hsnTax)}</b></div>` : '');
+    } else if (reportName === 'GSTR-1' || reportName === 'TCS Receivable') {
       const list = txns.filter(t => (t._type === 'Sale' || t._type === 'Sale Invoice') && matchQ(`${t.partyName || ''} ${t.invoiceNo || t.invoiceNumber || t.number || t.id || ''} ${t.partyGstin || ''}`));
       const sum = list.reduce((s, t) => s + toNum(t.grandTotal ?? t.totalAmount ?? t.amount ?? 0), 0);
       rows = list.map(t => ({ Date: fmtDate(t.date), Type: 'Sale', Ref: t.invoiceNo || t.invoiceNumber || t.number || t.id || '-', Party: t.partyName || 'Walk-in', Amount: toNum(t.grandTotal ?? t.totalAmount ?? t.amount ?? 0), Extra: t.partyGstin || '' }));
@@ -4451,7 +4541,7 @@
 
   function openReportsMenu() {
     const groups = [
-      { heading: 'Transaction Report', items: ['Sale Report', 'Purchase Report', 'All Transactions', 'Bill Wise Profit', 'Profit & Loss (P&L)', 'Sale Aging Report', 'Purchase Aging Report', 'Cash Flow', 'Balance Sheet'] },
+      { heading: 'Transaction Report', items: ['Sale Report', 'Purchase Report', 'Day Book', 'All Transactions', 'Bill Wise Profit', 'Profit & Loss (P&L)', 'Sale Aging Report', 'Purchase Aging Report', 'Cash Flow', 'Balance Sheet'] },
       { heading: 'Party Reports', items: ['Party Statement', 'Party Wise Profit & Loss', 'All Party Report', 'Sale/Purchase By Party'] },
       { heading: 'GST Reports', items: ['GSTR-1', 'GSTR-2', 'GSTR-3B', 'GST Transaction Report', 'GSTR-9', 'Sale Summary By HSN', 'SAC Report'] },
       { heading: 'Item/Stock Reports', items: ['Stock Summary Report', 'Item Wise Profit & Loss', 'Item Detail Report', 'Sales/Purchase By Item Category', 'Stock Transfer Report'] },
@@ -6384,7 +6474,7 @@
         <div class="m-menu-row"><span>User ID</span><b>${esc(state.user ? state.user.username : 'Demo')}</b></div>
         <div class="m-menu-row"><span>License Type</span><b>${esc((state.user && state.user.licenseType) || 'desktop_mobile')}</b></div>
         <div class="m-menu-row"><span>License Expiry</span><b style="color:${exp.color};font-size:12px;">${esc(exp.text)}</b></div>
-        <div class="m-menu-row"><span>Background Sync</span><b style="color:#039855;">Active (Every 5s)</b></div>
+        <div class="m-menu-row"><span>Sync Status</span><b style="color:#039855;">Connected</b></div>
       </div>
     `);
   }
