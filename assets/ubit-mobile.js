@@ -4096,20 +4096,46 @@
     const subj = encodeURIComponent(subject || '');
     const msg = encodeURIComponent(body || '');
     const emailTo = encodeURIComponent(String(toEmail || '').trim());
-    const isAndroid = /Android/i.test(navigator.userAgent || '');
     if (window.AndroidBridge && typeof window.AndroidBridge.shareEmail === 'function') {
-      try { window.AndroidBridge.shareEmail(subject || '', body || ''); return; } catch (e) {}
+      try {
+        window.AndroidBridge.shareEmail(String(toEmail || '').trim(), subject || '', body || '');
+        return;
+      } catch (e) {}
     }
-    if (isAndroid) {
-      const mailtoFallback = `mailto:${emailTo}?subject=${subj}&body=${msg}`;
-      const gmailIntent = `intent://compose?to=${emailTo}&subject=${subj}&body=${msg}#Intent;scheme=mailto;package=com.google.android.gm;S.browser_fallback_url=${encodeURIComponent(mailtoFallback)};end`;
-      window.location.href = gmailIntent;
-      return;
-    }
-    window.location.href = `mailto:${emailTo}?subject=${subj}&body=${msg}`;
+    const mailtoUrl = `mailto:${emailTo}?subject=${subj}&body=${msg}`;
+    const a = document.createElement('a');
+    a.href = mailtoUrl;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
   }
 
-  async function shareTxn(id, type, overrideDocType) {
+  async function buildTxnPdfPayload(id, type, overrideDocType) {
+    const allTxns = getAllTransactions();
+    const nt = _normMobTxnType(type);
+    const t = allTxns.find(x => x.id === id && (x._type === type || _normMobTxnType(x._type) === nt))
+      || allTxns.find(x => x.id === id);
+    if (!t) return null;
+    const renderType = overrideDocType || type;
+    const c = state.company || {};
+    let pdf = null;
+    if (window.UbitMobileInvoice && typeof window.UbitMobileInvoice.renderInvoiceHtml === 'function' && typeof window.UbitMobileInvoice.generateInvoicePdf === 'function' && typeof window.__ubitRenderInvoiceDesign === 'function') {
+      const rendered = window.UbitMobileInvoice.renderInvoiceHtml(t, renderType, c);
+      _lastInvoicePreview = rendered;
+      try {
+        pdf = await window.UbitMobileInvoice.generateInvoicePdf(rendered, renderType);
+      } catch (err) {
+        console.error('[UBIT Mobile] Exact PDF capture failed:', err);
+      }
+    }
+    if (!pdf) {
+      pdf = buildTransactionPdf(t, renderType);
+    }
+    return { t, renderType, pdf };
+  }
+
+  async function shareTxnViaTempPdf(id, type, overrideDocType, targetApp) {
     const allTxns = getAllTransactions();
     const nt = _normMobTxnType(type);
     const t = allTxns.find(x => x.id === id && (x._type === type || _normMobTxnType(x._type) === nt))
@@ -4120,24 +4146,86 @@
     const title = `${renderType} #${docNo}`;
     const amt = fmtMoney(t.grandTotal ?? t.totalAmount ?? t.amount ?? 0);
     const text = `${renderType} #${docNo} - ${t.partyName || ''} - ${amt}`;
+    const partyMatch = ((state.company && state.company.parties) || []).find(p => p && !p.isDeleted && ((t.partyId && p.id === t.partyId) || (t.partyName && String(p.name || '').trim().toLowerCase() === String(t.partyName || '').trim().toLowerCase())));
+    const waPhone = formatWhatsAppPhone(t.partyPhone || (partyMatch && partyMatch.phone) || '');
+    const partyEmail = (t.partyEmail || (partyMatch && partyMatch.email) || '').trim();
+    const mode = String(targetApp || 'share').toLowerCase();
+
+    const hasSharePdfToApp = !!(window.AndroidBridge && typeof window.AndroidBridge.sharePdfToApp === 'function');
+    const hasSharePdf = !!(window.AndroidBridge && typeof window.AndroidBridge.sharePdf === 'function');
+
+    // Generate temp PDF and open native Android app/chooser (fixes ERR_UNKNOWN_URL_SCHEME & offline error)
+    if (hasSharePdfToApp || hasSharePdf) {
+      showToast('Preparing PDF to share...');
+      const built = await buildTxnPdfPayload(id, type, overrideDocType);
+      if (built && built.pdf && built.pdf.base64) {
+        try {
+          if (hasSharePdfToApp) {
+            const appArg = mode === 'email' ? `email:${partyEmail}` : mode;
+            window.AndroidBridge.sharePdfToApp(built.pdf.base64, built.pdf.filename, title, text, appArg);
+            return;
+          }
+          // Existing installed APK: uses FileProvider + cacheDir/shared_pdfs + ACTION_SEND chooser
+          window.AndroidBridge.sharePdf(built.pdf.base64, built.pdf.filename, title, text);
+          return;
+        } catch (e) {
+          console.error('[UBIT Mobile] Native temp PDF share failed:', e);
+        }
+      }
+      if (mode === 'whatsapp' && window.AndroidBridge && typeof window.AndroidBridge.openWhatsApp === 'function') {
+        try { window.AndroidBridge.openWhatsApp(waPhone, text); return; } catch (e) {}
+      }
+      if (mode === 'email' && window.AndroidBridge && typeof window.AndroidBridge.shareEmail === 'function') {
+        try { window.AndroidBridge.shareEmail(partyEmail, title, text); return; } catch (e) {}
+      }
+      showToast('Unable to open share app on this device');
+      return;
+    }
+
+    // Mobile/Web browser: prefer native Web Share API with generated temp PDF file
+    showToast('Preparing PDF to share...');
+    const built = await buildTxnPdfPayload(id, type, overrideDocType);
+    if (built && built.pdf && built.pdf.file && navigator.share && (!navigator.canShare || navigator.canShare({ files: [built.pdf.file] }))) {
+      try {
+        await navigator.share({ files: [built.pdf.file], title, text });
+        return;
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+      }
+    }
+    if (mode === 'email') {
+      openGmailShare(title, text, partyEmail);
+      return;
+    }
+    if (mode === 'whatsapp') {
+      if (window.AndroidBridge && typeof window.AndroidBridge.openWhatsApp === 'function') {
+        try { window.AndroidBridge.openWhatsApp(waPhone, text); return; } catch (e) {}
+      }
+      if (built && built.pdf && built.pdf.blob) {
+        showToast('Share PDF ready — select WhatsApp from your device share menu');
+      }
+      openWhatsAppShare(waPhone, text);
+    }
+  }
+
+  async function shareTxn(id, type, overrideDocType) {
+    const allTxns = getAllTransactions();
+    const nt = _normMobTxnType(type);
+    const t = allTxns.find(x => x.id === id && (x._type === type || _normMobTxnType(x._type) === nt))
+      || allTxns.find(x => x.id === id);
+    if (!t) return;
+    const renderType = overrideDocType || type;
 
     // Always show the 3-option share sheet (WhatsApp, Share via Email, Download PDF)
     const partyMatch = ((state.company && state.company.parties) || []).find(p => p && !p.isDeleted && ((t.partyId && p.id === t.partyId) || (t.partyName && String(p.name || '').trim().toLowerCase() === String(t.partyName || '').trim().toLowerCase())));
     const waPhone = formatWhatsAppPhone(t.partyPhone || (partyMatch && partyMatch.phone) || '');
-    const partyEmail = (t.partyEmail || (partyMatch && partyMatch.email) || '').trim();
-
-    const hasWaBridge = !!(window.AndroidBridge && typeof window.AndroidBridge.openWhatsApp === 'function');
-    const waHref = _buildWhatsAppUrl(waPhone, text);
     const waLabel = waPhone ? 'WhatsApp (' + esc(waPhone) + ')' : 'WhatsApp';
-    const waRowHtml = hasWaBridge
-      ? `<button type="button" class="m-menu-row" onclick="UbitMobile.closeSheet();UbitMobile.openWhatsAppShare(${JSON.stringify(waPhone).replace(/"/g, '&quot;')},${JSON.stringify(text).replace(/"/g, '&quot;')})"><span class="m-menu-left">${waLabel}</span><span>›</span></button>`
-      : `<a class="m-menu-row" style="text-decoration:none;color:inherit;" href="${esc(waHref)}" target="_blank" rel="noopener noreferrer" onclick="UbitMobile.closeSheet()"><span class="m-menu-left">${waLabel}</span><span>›</span></a>`;
 
     openSheet(`
       <div class="m-sheet-header"><h3>Share ${esc(renderType)}</h3><button type="button" class="m-act-icon" onclick="UbitMobile.closeSheet()">✕</button></div>
       <div class="m-card" style="margin:0;box-shadow:none;border:none;padding:0;">
-        ${waRowHtml}
-        <button type="button" class="m-menu-row" onclick="UbitMobile.closeSheet();UbitMobile.openGmailShare(${JSON.stringify(title).replace(/"/g, '&quot;')},${JSON.stringify(text).replace(/"/g, '&quot;')},${JSON.stringify(partyEmail).replace(/"/g, '&quot;')})"><span class="m-menu-left">Share via Email</span><span>›</span></button>
+        <button type="button" class="m-menu-row" onclick="UbitMobile.closeSheet();UbitMobile.shareTxnViaTempPdf('${esc(id)}','${esc(type)}','${esc(overrideDocType || '')}','whatsapp')"><span class="m-menu-left">${waLabel}</span><span>›</span></button>
+        <button type="button" class="m-menu-row" onclick="UbitMobile.closeSheet();UbitMobile.shareTxnViaTempPdf('${esc(id)}','${esc(type)}','${esc(overrideDocType || '')}','email')"><span class="m-menu-left">Share via Email</span><span>›</span></button>
         <button type="button" class="m-menu-row" onclick="UbitMobile.closeSheet();UbitMobile.downloadTxnPdf('${esc(id)}','${esc(type)}','${esc(overrideDocType || '')}')"><span class="m-menu-left">Download PDF</span><span>›</span></button>
       </div>
     `);
@@ -7180,6 +7268,7 @@
     scaleMobileInvoicePreview,
     openWhatsAppShare,
     openGmailShare,
+    shareTxnViaTempPdf,
     shareTxn,
     deleteTxn,
     openReport,

@@ -117,18 +117,27 @@ public class MainActivity extends AppCompatActivity {
             });
         }
 
+        private File writeTempPdf(String base64Pdf, String fileName) throws Exception {
+            byte[] pdfBytes = Base64.decode(base64Pdf, Base64.DEFAULT);
+            File dir = new File(getCacheDir(), "shared_pdfs");
+            if (!dir.exists()) dir.mkdirs();
+            String safeName = (fileName != null && !fileName.trim().isEmpty())
+                    ? fileName.replaceAll("[^a-zA-Z0-9._-]", "_")
+                    : "UBIT_Document.pdf";
+            if (!safeName.toLowerCase().endsWith(".pdf")) safeName += ".pdf";
+            File pdfFile = new File(dir, safeName);
+            try (FileOutputStream fos = new FileOutputStream(pdfFile)) {
+                fos.write(pdfBytes);
+                fos.flush();
+            }
+            return pdfFile;
+        }
+
         @JavascriptInterface
         public void sharePdf(String base64Pdf, String fileName, String title, String text) {
             runOnUiThread(() -> {
                 try {
-                    byte[] pdfBytes = Base64.decode(base64Pdf, Base64.DEFAULT);
-                    File dir = new File(getCacheDir(), "shared_pdfs");
-                    if (!dir.exists()) dir.mkdirs();
-                    String safeName = (fileName != null && !fileName.isEmpty()) ? fileName : "UBIT_Document.pdf";
-                    File pdfFile = new File(dir, safeName);
-                    try (FileOutputStream fos = new FileOutputStream(pdfFile)) {
-                        fos.write(pdfBytes);
-                    }
+                    File pdfFile = writeTempPdf(base64Pdf, fileName);
                     Uri uri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".fileprovider", pdfFile);
                     Intent intent = new Intent(Intent.ACTION_SEND);
                     intent.setType("application/pdf");
@@ -137,6 +146,76 @@ public class MainActivity extends AppCompatActivity {
                     if (text != null) intent.putExtra(Intent.EXTRA_TEXT, text);
                     intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                     startActivity(Intent.createChooser(intent, title != null ? title : "Share PDF"));
+                } catch (Exception ignored) {
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void sharePdfToApp(String base64Pdf, String fileName, String title, String text, String targetApp) {
+            runOnUiThread(() -> {
+                try {
+                    File pdfFile = writeTempPdf(base64Pdf, fileName);
+                    Uri uri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".fileprovider", pdfFile);
+                    String target = targetApp != null ? targetApp.trim() : "";
+                    String targetLower = target.toLowerCase();
+
+                    Intent baseIntent = new Intent(Intent.ACTION_SEND);
+                    baseIntent.setType("application/pdf");
+                    baseIntent.putExtra(Intent.EXTRA_STREAM, uri);
+                    if (title != null && !title.isEmpty()) baseIntent.putExtra(Intent.EXTRA_SUBJECT, title);
+                    if (text != null && !text.isEmpty()) baseIntent.putExtra(Intent.EXTRA_TEXT, text);
+                    baseIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+
+                    if ("whatsapp".equals(targetLower)) {
+                        String[] waPkgs = new String[]{"com.whatsapp", "com.whatsapp.w4b"};
+                        for (String pkg : waPkgs) {
+                            Intent waIntent = new Intent(baseIntent);
+                            waIntent.setPackage(pkg);
+                            if (waIntent.resolveActivity(getPackageManager()) != null) {
+                                startActivity(waIntent);
+                                return;
+                            }
+                        }
+                        // Fallback to Android share chooser (never opens WhatsApp website)
+                        startActivity(Intent.createChooser(baseIntent, title != null ? title : "Share PDF via WhatsApp"));
+                        return;
+                    }
+
+                    if (targetLower.startsWith("email")) {
+                        String toEmail = target.contains(":") ? target.substring(target.indexOf(':') + 1).trim() : "";
+                        if (!toEmail.isEmpty()) {
+                            baseIntent.putExtra(Intent.EXTRA_EMAIL, new String[]{toEmail});
+                        }
+                        Intent gmailIntent = new Intent(baseIntent);
+                        gmailIntent.setPackage("com.google.android.gm");
+                        if (gmailIntent.resolveActivity(getPackageManager()) != null) {
+                            startActivity(gmailIntent);
+                            return;
+                        }
+                        startActivity(Intent.createChooser(baseIntent, title != null ? title : "Share PDF via Email"));
+                        return;
+                    }
+
+                    startActivity(Intent.createChooser(baseIntent, title != null ? title : "Share PDF"));
+                } catch (Exception ignored) {
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void shareEmail(String toEmail, String subject, String body) {
+            runOnUiThread(() -> {
+                try {
+                    String to = toEmail != null ? toEmail.trim() : "";
+                    String subj = subject != null ? subject : "";
+                    String msg = body != null ? body : "";
+                    Intent intent = new Intent(Intent.ACTION_SENDTO);
+                    intent.setData(Uri.parse("mailto:" + Uri.encode(to)));
+                    if (!to.isEmpty()) intent.putExtra(Intent.EXTRA_EMAIL, new String[]{to});
+                    if (!subj.isEmpty()) intent.putExtra(Intent.EXTRA_SUBJECT, subj);
+                    if (!msg.isEmpty()) intent.putExtra(Intent.EXTRA_TEXT, msg);
+                    startActivity(Intent.createChooser(intent, "Share via Email"));
                 } catch (Exception ignored) {
                 }
             });
@@ -150,10 +229,29 @@ public class MainActivity extends AppCompatActivity {
         return active != null && active.isConnected();
     }
 
+    private void clearSharedPdfCache() {
+        try {
+            File dir = new File(getCacheDir(), "shared_pdfs");
+            if (dir.exists() && dir.isDirectory()) {
+                File[] files = dir.listFiles();
+                if (files != null) {
+                    for (File f : files) {
+                        if (f != null && f.isFile()) {
+                            //noinspection ResultOfMethodCallIgnored
+                            f.delete();
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        clearSharedPdfCache();
         webView = new WebView(this);
         setContentView(webView);
 
@@ -222,7 +320,11 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 if (request != null && request.isForMainFrame()) {
-                    loadOfflineScreen();
+                    Uri reqUrl = request.getUrl();
+                    String scheme = reqUrl != null && reqUrl.getScheme() != null ? reqUrl.getScheme().toLowerCase() : "";
+                    if ("http".equals(scheme) || "https".equals(scheme)) {
+                        loadOfflineScreen();
+                    }
                 }
             }
         });
@@ -255,6 +357,12 @@ public class MainActivity extends AppCompatActivity {
     protected void onStop() {
         super.onStop();
         CookieManager.getInstance().flush();
+    }
+
+    @Override
+    protected void onDestroy() {
+        clearSharedPdfCache();
+        super.onDestroy();
     }
 
     @Override
